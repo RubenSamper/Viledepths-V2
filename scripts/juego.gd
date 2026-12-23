@@ -492,6 +492,9 @@ func _dentro(x: float, z: float, id: int, m: float) -> bool:
 
 # ---------- entrada
 func _unhandled_input(ev):
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_F11:
+		opciones.alternar_pantalla()
+		return
 	if modo == "play" and cine.activo():   # cualquier tecla o clic la salta
 		if ((ev is InputEventKey and not ev.echo) or ev is InputEventMouseButton) and ev.pressed and cine.c.t > 0.4:
 			cine.fin()

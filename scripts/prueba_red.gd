@@ -221,5 +221,22 @@ func _correr():
 	j.coop.salir()
 	print("enlace cerrado=", tn.estado == "")
 	var ac = load("res://scripts/actualizador.gd")
+	var P = j.P
+	P.down = false
+	P.altCd = 0.0
+	P.cd = 0.0
+	P.swap = 0.0
+	P.st = 100.0
+	P.carga = null
+	P.cargaH = false
+	P.gancho = null
+	var wa = {"b": "ancla", "r": 0}
+	for i in 3:
+		j.armas.cargando(0.6, wa, D.WP["ancla"], true)
+	print("ancla cargando: brazo atras=", P.atk != null and P.atk.has("anc"), " aro=", j.armas.marca_ancla.visible)
+	j.armas.cargando(0.02, wa, D.WP["ancla"], false)
+	var an = j.armas.ancla
+	print("ancla lanzada: modelo=", an.m.mesh.get_aabb().size, " escala=", snappedf(an.m.scale.x, 0.01), " alcance=", an.rng)
+	j.armas._soltar_ancla()
 	print("versiones=", ac.es_mas_nueva("v1.2.10", "1.2.9"), ac.es_mas_nueva("v1.0.0", "1.0.0"), ac.es_mas_nueva("v0.9", "1.0.0"))
 	print("FIN")

@@ -21,6 +21,7 @@ var nubes := []       # murciélagos
 var muros := []
 var hachas := []
 var ancla = null
+var marca_ancla: MeshInstance3D   # aro donde caerá el ancla
 var frenesi := 0.0
 
 func _init(juego, efectos: Efectos):
@@ -661,6 +662,12 @@ func cargando(dt: float, W, wd, pulsado: bool):
 		return
 	P.cargaH = pulsado
 	var c = P.carga
+	if es_ancla:
+		# mientras se carga, el brazo se queda atrás y un aro marca hasta dónde llegará
+		var k0: float = minf(1.0, c.t / tope)
+		P.atk = {"t": k0 * 0.42 * 0.9, "dur": 0.9, "hd": 9.0, "done": true, "alt": 0, "anc": 1, "fn": Callable()}
+		if pulsado:
+			_marcar_ancla(6.0 + 14.0 * k0, k0 >= 1.0)
 	if pulsado:
 		var antes = c.t < tope
 		c.t = minf(tope, c.t + dt)
@@ -853,16 +860,43 @@ func _muro():
 func _lanzar_ancla(W, alcance: float):
 	_soltar_ancla()
 	var f = j._adelante()
-	var m = Node3D.new()
+	# se lanza el mismo modelo que se lleva en la mano
+	var m = MeshInstance3D.new()
+	m.mesh = j.manos._guardada("arma:ancla", j.manos.datos.armas.ancla)
+	m.material_override = Modelos.material_color()
 	fx.add_child(m)
-	if Modelos.mx("w_ancla") != null:
-		var pieza = Modelos.pieza("w_ancla")
-		pieza.scale = Vector3.ONE * 2.4
-		m.add_child(pieza)
 	P.atk = {"t": 0.42 * 0.9, "dur": 0.9, "hd": 9.0, "done": true, "alt": 0, "anc": 1, "fn": Callable()}
 	ancla = {"p": ojos() + f * 0.7, "f": f, "d": 0.0, "rng": alcance, "W": W, "back": false, "wait": 0.0, "m": m, "spin": 0.0, "cadena": null}
+	_colocar_ancla(ancla)
 	Snd.sfx("throw")
 	Snd.sfx("swing")
+
+func _colocar_ancla(a):
+	var b := Basis(Vector3.RIGHT, a.spin) * Basis(Vector3.UP, atan2(a.f.x, a.f.z)) * Basis(Vector3.BACK, 0.4)
+	a.m.transform = Transform3D(b * Basis.from_scale(Vector3.ONE * 2.4), a.p)
+
+func _marcar_ancla(alcance: float, lleno: bool):
+	if not is_instance_valid(marca_ancla):
+		var aro := TorusMesh.new()
+		aro.inner_radius = 0.85
+		aro.outer_radius = 1.0
+		marca_ancla = MeshInstance3D.new()
+		marca_ancla.mesh = aro
+		fx.add_child(marca_ancla)
+	var f: Vector3 = j._adelante()
+	var plano := Vector2(f.x, f.z).normalized()
+	var fin := Vector2(P.x, P.z)
+	var d := 0.5
+	while d <= alcance:
+		var q: Vector2 = Vector2(P.x, P.z) + plano * d
+		if j.F.cell_at(q.x, q.y) == -1:
+			break
+		fin = q
+		d += 0.5
+	marca_ancla.material_override = Efectos.mat(Color("ffd27a") if lleno else Color("9fd0ff"))
+	marca_ancla.position = Vector3(fin.x, 0.08, fin.y)
+	marca_ancla.scale = Vector3.ONE * (0.6 + 0.25 * sin(j.tiempo * 10) * (1.0 if lleno else 0.3))
+	marca_ancla.visible = true
 
 func _soltar_ancla():
 	if ancla == null:
@@ -1200,6 +1234,10 @@ func _tick_muros(dt: float):
 func _tick_ancla(dt: float):
 	if P.carga != null and P.swap > 0:
 		P.carga = null
+		if P.atk != null and P.atk.has("anc"):
+			P.atk = null
+	if P.carga == null and is_instance_valid(marca_ancla):
+		marca_ancla.visible = false
 	if ancla == null:
 		return
 	var a = ancla
@@ -1237,8 +1275,8 @@ func _tick_ancla(dt: float):
 			Snd.sfx("pick")
 			return
 		a.p += v.normalized() * minf(v.length(), 30 * dt)
-	a.m.position = a.p
-	a.m.rotate_x(dt * (9 if a.back else 16))
+	a.spin += dt * (9 if a.back else 16)
+	_colocar_ancla(a)
 	if a.cadena:
 		a.cadena.queue_free()
 	a.cadena = Node3D.new()

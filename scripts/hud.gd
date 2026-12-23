@@ -320,7 +320,7 @@ func _cine(j):
 func _titulo(j):
 	_velo_lateral([[0.0, 0.86], [W * 0.34, 0.5], [W * 0.62, 0.0]])
 	txt("Viledepths", 62, 134, 116, WAX, titulo)
-	draw_line(Vector2(66, 254), Vector2(66, 566), Color(0.85, 0.71, 0.37, 0.22), 1.0)
+	draw_line(Vector2(66, 254), Vector2(66, 286 + 44 * 8 - 28), Color(0.85, 0.71, 0.37, 0.22), 1.0)
 	var ops := []
 	if j.meta.hay_partida():
 		ops.append(["Continuar", func(): j.meta.continuar()])
@@ -338,6 +338,9 @@ func _titulo(j):
 	ops.append(["Logros", func(): j.menu_logros()])
 	ops.append(["Opciones", func(): j.opciones.menu()])
 	ops.append(["Ayuda", func(): abrir("ayuda")])
+	ops.append(["Salir del juego", func():
+		j.coop.salir()
+		j.get_tree().quit()])
 	var y = 286.0
 	for o in ops:
 		opcion(105, y, o[0], o[1])

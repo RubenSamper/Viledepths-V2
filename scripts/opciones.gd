@@ -9,6 +9,7 @@ var archivo := "user://opciones.cfg"
 var sens := 1.0
 var volumen := 80
 var musica := 70
+var completa := true    # pantalla completa (F11)
 var esperando := ""     # acción que espera una tecla nueva
 var probando := false   # elegido «Probar armas» en el título
 var activa := false     # práctica en curso: no se muere ni se guarda nada
@@ -26,13 +27,26 @@ func _init(juego):
 		sens = c.get_value("o", "sens", sens)
 		volumen = c.get_value("o", "volumen", volumen)
 		musica = c.get_value("o", "musica", musica)
+		completa = c.get_value("o", "completa", completa)
 		for a in ACCIONES:
 			j.TECLAS[a] = c.get_value("teclas", a, j.TECLAS[a])
 	aplicar()
+	aplicar_pantalla()
 
 func aplicar():
 	Snd.volumen = volumen / 100.0
 	Snd.vol_musica = musica / 100.0
+
+# dentro del panel «Game» del editor la ventana no se puede tocar
+func aplicar_pantalla():
+	if DisplayServer.get_name() == "headless" or Engine.is_embedded_in_editor():
+		return
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if completa else DisplayServer.WINDOW_MODE_WINDOWED)
+
+func alternar_pantalla():
+	completa = not completa
+	aplicar_pantalla()
+	guardar()
 
 func guardar():
 	if not j.meta.guardar_disco:
@@ -41,6 +55,7 @@ func guardar():
 	c.set_value("o", "sens", sens)
 	c.set_value("o", "volumen", volumen)
 	c.set_value("o", "musica", musica)
+	c.set_value("o", "completa", completa)
 	for a in ACCIONES:
 		c.set_value("teclas", a, j.TECLAS[a])
 	c.save(archivo)
@@ -54,6 +69,7 @@ func menu():
 		_carta("Volumen: %d %%" % volumen, "Clic para subir de 10 en 10", func(): volumen = (volumen + 10) % 110; aplicar(); guardar(); menu()),
 		_carta("Música: %d %%" % musica, "Clic para subir de 10 en 10", func(): musica = (musica + 10) % 110; aplicar(); guardar(); menu()),
 		_carta("Sensibilidad: %d %%" % roundi(sens * 100), "Ratón y palanca derecha", func(): sens = 0.25 if sens >= 2.0 else sens + 0.25; guardar(); menu()),
+		_carta("Pantalla completa: %s" % ("sí" if completa else "no"), "También con F11", func(): alternar_pantalla(); menu()),
 		_carta("Teclas", "Cambiar los controles", controles),
 		_carta("Volver", "Esc", j.cerrar_cartas),
 	]
