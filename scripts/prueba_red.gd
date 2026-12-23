@@ -220,4 +220,6 @@ func _correr():
 	await _espera(0.5)
 	j.coop.salir()
 	print("enlace cerrado=", tn.estado == "")
+	var ac = load("res://scripts/actualizador.gd")
+	print("versiones=", ac.es_mas_nueva("v1.2.10", "1.2.9"), ac.es_mas_nueva("v1.0.0", "1.0.0"), ac.es_mas_nueva("v0.9", "1.0.0"))
 	print("FIN")

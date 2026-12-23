@@ -140,6 +140,7 @@ func _ready():
 	hud.juego = self
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	capa.add_child(hud)
+	add_child(load("res://scripts/actualizador.gd").new(self))
 
 func msg(t: String):
 	aviso = t

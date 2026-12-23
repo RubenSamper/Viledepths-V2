@@ -1,0 +1,94 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  GODOT: 4.8-stable
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot and export templates
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/$GODOT
+          curl -fsSL -o /tmp/godot.zip $base/Godot_v${GODOT}_linux.x86_64.zip
+          curl -fsSL -o /tmp/templates.tpz $base/Godot_v${GODOT}_export_templates.tpz
+          unzip -q /tmp/godot.zip -d /tmp/godot
+          unzip -q /tmp/templates.tpz -d /tmp/tpl
+          mkdir -p ~/.local/share/godot/export_templates
+          mv /tmp/tpl/templates ~/.local/share/godot/export_templates/${GODOT/-/.}
+          echo "BIN=/tmp/godot/Godot_v${GODOT}_linux.x86_64" >> $GITHUB_ENV
+      - name: Export
+        run: |
+          python3 instalador/preparar.py "${GITHUB_REF_NAME#v}"
+          mkdir -p build/linux build/windows
+          $BIN --headless --path . --import || true
+          $BIN --headless --path . --export-release Linux build/linux/Viledepths.x86_64
+          $BIN --headless --path . --export-release Windows build/windows/Viledepths.exe
+          test -s build/linux/Viledepths.x86_64
+          test -s build/windows/Viledepths.exe
+          cp icon.svg LICENSE LICENCIAS.txt build/linux/
+          cp LICENSE LICENCIAS.txt build/windows/
+      - name: Smoke test
+        run: |
+          timeout 120 build/linux/Viledepths.x86_64 --headless --quit-after 300 2>&1 | tee /tmp/run.log
+          ! grep -q "SCRIPT ERROR" /tmp/run.log
+      - name: Linux installer
+        run: |
+          (cd build/linux && tar -czf ../Viledepths-linux.tar.gz *)
+          cat instalador/instalar.sh build/Viledepths-linux.tar.gz > build/Viledepths-linux-install.run
+          chmod +x build/Viledepths-linux-install.run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            build/Viledepths-linux.tar.gz
+            build/Viledepths-linux-install.run
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-files
+          path: build/windows
+
+  windows-installer:
+    needs: export
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-files
+          path: build/windows
+      - name: Build installer
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $v = "$env:GITHUB_REF_NAME".TrimStart("v")
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" "/DVersion=$v" instalador\windows.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: build/Viledepths-windows-setup.exe
+
+  release:
+    needs: [export, windows-installer]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: out
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: out
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "Viledepths $GITHUB_REF_NAME" --generate-notes

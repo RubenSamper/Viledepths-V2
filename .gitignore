@@ -4,3 +4,4 @@
 registro/
 override.cfg
 *.tmp
+build/
