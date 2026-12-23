@@ -1,0 +1,5 @@
+Efectos de muestra de Effekseer 1.80.8 (carpeta Sample/01_NextSoft01), licencia CC0.
+Gracias a Effekseer (https://effekseer.github.io) y a NextSoft, autor de las muestras.
+Convertidos de .efkproj a .efkefc con el editor de Effekseer.
+fuego=MagicFire2  hielo=MagicCold  rayo=MagicThunder  luz=MagicHeal1  santo=MagicLight
+oscuro=MagicDark  meteoro=MagicMeteo  escudo=MagicShield  vacio=MagicTornade

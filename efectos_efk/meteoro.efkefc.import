@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://c6g10nb4m8m2h"
+path="res://.godot/imported/meteoro.efkefc-427e40b993fdd3587d1d66b300064acb.res"
+
+[deps]
+
+source_file="res://efectos_efk/meteoro.efkefc"
+dest_files=["res://.godot/imported/meteoro.efkefc-427e40b993fdd3587d1d66b300064acb.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

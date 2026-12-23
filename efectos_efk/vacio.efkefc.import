@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://buklus06otetk"
+path="res://.godot/imported/vacio.efkefc-9a48a1a235b289521242e39d38a5cb9b.res"
+
+[deps]
+
+source_file="res://efectos_efk/vacio.efkefc"
+dest_files=["res://.godot/imported/vacio.efkefc-9a48a1a235b289521242e39d38a5cb9b.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

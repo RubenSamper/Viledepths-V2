@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dgtpytft5ujyw"
+path="res://.godot/imported/fuego.efkefc-f3f1391b60fbe9f565afc66a21cf3856.res"
+
+[deps]
+
+source_file="res://efectos_efk/fuego.efkefc"
+dest_files=["res://.godot/imported/fuego.efkefc-f3f1391b60fbe9f565afc66a21cf3856.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

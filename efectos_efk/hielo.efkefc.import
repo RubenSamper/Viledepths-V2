@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://wux72atreete"
+path="res://.godot/imported/hielo.efkefc-24020b1f3313634b3fb2f0e40fe79474.res"
+
+[deps]
+
+source_file="res://efectos_efk/hielo.efkefc"
+dest_files=["res://.godot/imported/hielo.efkefc-24020b1f3313634b3fb2f0e40fe79474.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true

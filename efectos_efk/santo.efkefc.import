@@ -1,0 +1,17 @@
+[remap]
+
+importer="effekseer.effect"
+type="Resource"
+uid="uid://dtsi8neudrna4"
+path="res://.godot/imported/santo.efkefc-dd3a4ef64353d17fc9f2a2fb1cc17e81.res"
+
+[deps]
+
+source_file="res://efectos_efk/santo.efkefc"
+dest_files=["res://.godot/imported/santo.efkefc-dd3a4ef64353d17fc9f2a2fb1cc17e81.res"]
+
+[params]
+
+scale=1.0
+data_type=0
+compress=true
