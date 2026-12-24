@@ -3,9 +3,10 @@ extends RefCounted
 const ICONOS = {"altar": ["A", "ffe9a8"], "estatua": ["E", "ffd27a"], "shop": ["M", "7fe8d8"], "elite": ["É", "e0a0f4"], "exit": ["S", "ffb070"], "boss": ["J", "ff5a3a"]}
 
 static func _t(h, p: Vector2, s: String, tam := 16, c := Color("e8dcc0"), ancho := -1.0, f: Font = null):
-	h.draw_string(f if f else h.fuente, p, s, HORIZONTAL_ALIGNMENT_LEFT, ancho, tam, c)
+	h.draw_string(f if f else h.fuente, p, D.t(s), HORIZONTAL_ALIGNMENT_LEFT, ancho, tam, c)
 
 static func _parrafo(h, p: Vector2, s: String, ancho: float, tam := 14, c := Color("b8ad93")) -> float:
+	s = D.t(s)
 	var alto = h.fuente.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, ancho, tam).y
 	h.draw_multiline_string(h.fuente, p, s, HORIZONTAL_ALIGNMENT_LEFT, ancho, tam, -1, c)
 	return alto

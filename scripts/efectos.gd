@@ -33,14 +33,14 @@ func _nodo(mesh: Mesh, m: Material, pos: Vector3) -> MeshInstance3D:
 
 # efecto de Effekseer en un punto del mundo
 func efk(nombre: String, pos: Vector3, escala := 1.0):
-	Efk.poner(self, nombre, pos, escala)
+	Efk.poner(self, nombre, Gen.sube(pos), escala)
 
 func anillo(x: float, z: float, r: float, c: Color, t := 0.4):
 	p.aro(x, z, r, c)
 	var tm = TorusMesh.new()
 	tm.inner_radius = 0.9
 	tm.outer_radius = 1.0
-	var mi = _nodo(tm, mat(c, 0.7), Vector3(x, 0.08, z))
+	var mi = _nodo(tm, mat(c, 0.7), Gen.sube(Vector3(x, 0.08, z)))
 	mi.scale = Vector3(r * 0.3, 1, r * 0.3)
 	vivos.append({"n": mi, "t": 0.0, "d": t, "r": r, "v": null})
 
@@ -49,12 +49,15 @@ func chispas(pos: Vector3, n: int, c: Color, vel := 3.0, tam := 0.09, t := 0.5, 
 		return
 	var b = BoxMesh.new()
 	b.size = Vector3.ONE * tam
+	pos = Gen.sube(pos)
 	for i in n:
 		var d = Vector3(randf_range(-1, 1), randf_range(-0.3, 1), randf_range(-1, 1)).normalized()
 		var mi = _nodo(b, mat(c), pos)
 		vivos.append({"n": mi, "t": 0.0, "d": t * randf_range(0.6, 1.0), "v": d * vel * randf_range(0.4, 1.0), "g": g})
 
 func rayo(a: Vector3, b: Vector3, c: Color, t := 0.2, grosor := 0.035, nucleo := Color.WHITE):
+	a = Gen.sube(a)
+	b = Gen.sube(b)
 	var pts = [a]
 	var n = maxi(2, int(a.distance_to(b) * 1.6))
 	for i in range(1, n):

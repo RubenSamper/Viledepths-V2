@@ -50,6 +50,7 @@ const FOCOS = preload("res://scripts/focos.gd")
 const Modelos = preload("res://scripts/modelos.gd")
 const Magia = preload("res://scripts/magia.gd")
 const Aspecto = preload("res://scripts/aspecto.gd")
+const Roca = preload("res://scripts/roca.gd")
 var magia: Node3D
 var craneos := []    # [mano][0 = grande, 1 y 2 = en órbita]
 var j
@@ -828,7 +829,9 @@ func _crear_extras():
 	paginas = Node3D.new()
 	paginas.visible = false
 	add_child(paginas)
-	var piedra = _piedra()
+	var piedra: ArrayMesh = Roca.malla()
+	var con_textura := Shader.new()
+	con_textura.code = "shader_type spatial;\n" + (COMUN % "").replace("void vertex()", "uniform sampler2D tex : source_color, filter_linear_mipmap;\nvoid vertex()").replace("ALBEDO = pow(COLOR.rgb, vec3(2.2))", "ALBEDO = texture(tex, UV).rgb * pow(COLOR.rgb, vec3(2.2))")
 	for i in 8:
 		var r = _nodo()
 		r.mesh = piedra
@@ -842,24 +845,9 @@ func _crear_extras():
 		r.mesh = piedra
 		r.visible = false
 		coraza.append(r)
-
-func _piedra() -> ArrayMesh:
-	var e = SphereMesh.new()
-	e.radius = 1.0
-	e.height = 2.0
-	e.radial_segments = 5
-	e.rings = 2
-	var a = e.get_mesh_arrays()
-	var st = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_smooth_group(-1)
-	var v = a[Mesh.ARRAY_VERTEX]
-	for i in a[Mesh.ARRAY_INDEX]:
-		st.set_color(Color("81745f"))
-		st.set_uv2(Vector2.ZERO)
-		st.add_vertex(v[i])
-	st.generate_normals()
-	return st.commit()
+	for r in rocas + coraza + [nucleo]:
+		r.material_override.shader = con_textura
+		r.material_override.set_shader_parameter("tex", Roca.textura())
 
 # páginas del grimorio: tres hojas que pasan solas sobre el lomo
 func _montar_paginas():

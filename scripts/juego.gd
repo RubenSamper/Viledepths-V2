@@ -17,6 +17,7 @@ const Botin = preload("res://scripts/botin.gd")
 const IA = preload("res://scripts/ia.gd")
 const Meta = preload("res://scripts/meta.gd")
 const Horda = preload("res://scripts/horda.gd")
+const Clima = preload("res://scripts/clima.gd")
 const Coop = preload("res://scripts/coop.gd")
 var coop
 # Reglas principales (port por fases de game.js, data.js, magia.js)
@@ -150,7 +151,7 @@ func msg(t: String):
 func nueva_partida(cls: int, semilla_ := -1):
 	var C = D.CLS[cls]
 	P = {"cls": cls, "lv": 1, "xp": 0.0, "boons": {}, "w": [], "cur": 0, "hp": 0.0, "st": 0.0, "mp": 0.0, "flasks": 3, "kills": 0, "lvQ": 0, "alma": 0,
-		"x": 0.0, "y": 0.0, "z": 0.0, "vy": 0.0, "yaw": 0.0, "pitch": 0.0, "vx": 0.0, "vz": 0.0, "cd": 0.0, "dash": 0.0, "dashCd": 0.0, "dashU": 0, "inv": 0.0, "block": 0.0, "down": false, "atk": null, "an": 0, "stDelay": 0.0, "swap": 0.0, "dx": 0.0, "dz": 0.0, "combo": 0, "comboT": 0.0, "emb": 0.0, "ab": 0.0, "furia": 0.0, "sombra": 0.0, "guard": 0.0, "safe": null,
+		"x": 0.0, "y": 0.0, "z": 0.0, "vy": 0.0, "yaw": 0.0, "pitch": 0.0, "vx": 0.0, "vz": 0.0, "cd": 0.0, "dash": 0.0, "dashCd": 0.0, "dashU": 0, "inv": 0.0, "block": 0.0, "down": false, "atk": null, "an": 0, "stDelay": 0.0, "swap": 0.0, "dx": 0.0, "dz": 0.0, "combo": 0, "comboT": 0.0, "emb": 0.0, "ab": 0.0, "furia": 0.0, "sombra": 0.0, "sombraA": 0.0, "ardiendo": 0.0, "lava_t": 0.0, "guard": 0.0, "safe": null,
 		"altCd": 0.0, "spin": 0.0, "spinS": null, "leapT": 0.0, "leap": null, "chg": null, "mcar": null, "tor": null, "roca": null, "coraza": 0.0, "slamT": 0.0, "gancho": null, "carga": null, "cargaH": false, "prot": 0.0, "protK": 0.55, "rage": 0, "rageT": 0.0,
 		"ash": 0, "eq": [null, null, null, null, null, null, null, null, null], "abiertos": {}, "altar": -1, "cirio": false, "tienda_planta": -1, "comprado": {}, "hpCut": 0, "golpes": 0, "matados": 0, "eco_vigilia": -1, "pacto": 0, "ev_planta": -1, "comprado_ev": 0, "cofres": 0, "caidas": 0, "t": 0.0}
 	for b in C.w:
@@ -548,7 +549,7 @@ func _unhandled_input(ev):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	if not (ev is InputEventKey and ev.pressed and not ev.echo):
 		return
-	if meta.nombre == "" and en_menu():   # primero, el nombre
+	if (meta.nombre == "" or D.lengua.idioma == "") and en_menu():   # primero, el nombre
 		return
 	var k = ev.physical_keycode
 	match modo:
@@ -872,7 +873,7 @@ func _process(dt):
 		manos.barrer(dt)
 	caido_k = lerpf(caido_k, 1.0 if P.down else 0.0, 1 - exp(-dt * 5))
 	var lado: float = P.vx * cos(P.yaw) - P.vz * sin(P.yaw)
-	cam.position = Vector3(P.x, P.y + 1.65 - caido_k * 1.3 + andar, P.z)
+	cam.position = Gen.sube(Vector3(P.x, P.y + 1.65 - caido_k * 1.3 + andar, P.z))
 	P.slamT = maxf(0.0, P.slamT - dt)
 	cam.rotation = Vector3(P.pitch - P.slamT * 0.35, P.yaw + vuelta, randf_range(-1, 1) * sacudida * 0.03 - lado * 0.0035 + caido_k * 0.5 + sin(vuelta) * 0.05)
 	_camara_de_caido()
@@ -897,7 +898,7 @@ func _camara_de_caido():
 	var k := 3.6
 	while k > 0.8 and F.cell_at(a.x + sin(P.yaw) * c * k, a.z + cos(P.yaw) * c * k) == -1:
 		k -= 0.3
-	cam.position = Vector3(a.x + sin(P.yaw) * c * k, maxf(0.4, a.y + 1.9 - sin(p) * k), a.z + cos(P.yaw) * c * k)
+	cam.position = Gen.sube(Vector3(a.x + sin(P.yaw) * c * k, maxf(0.4, a.y + 1.9 - sin(p) * k), a.z + cos(P.yaw) * c * k))
 	cam.rotation = Vector3(p, P.yaw, 0)
 
 func _tick_jugador(dt):
@@ -906,7 +907,7 @@ func _tick_jugador(dt):
 		if P.dashCd <= 0:
 			P.dashU -= 1
 			P.dashCd = S.dashCd if P.dashU > 0 else 0.0
-	for k in ["cd", "inv", "swap", "stDelay", "comboT", "emb", "ab", "furia", "sombra", "guard", "altCd"]:
+	for k in ["cd", "inv", "swap", "stDelay", "comboT", "emb", "ab", "furia", "sombra", "sombraA", "guard", "altCd"]:
 		P[k] = maxf(0, P[k] - dt)
 	if P.comboT == 0:
 		P.combo = 0
@@ -949,6 +950,10 @@ func _tick_jugador(dt):
 		P.vz *= 0.9
 	var antes = Vector2(P.x, P.z)
 	mover(P, P.vx * dt, P.vz * dt, 0.42, sala if activas.has(sala) else -1, true)
+	if horda.h != null:
+		var viento: Vector2 = Clima.empuje(horda.h)
+		if viento != Vector2.ZERO:
+			mover(P, viento.x * dt, viento.y * dt, 0.42, -1, true)
 	if (P.y <= 0 or P.get("apoyado", false)) and P.dash <= 0:
 		andado += antes.distance_to(Vector2(P.x, P.z))
 		var mojado: bool = F.biome == 1 and P.y <= 0.2   # Cisternas: suelo anegado
@@ -989,6 +994,7 @@ func _tick_jugador(dt):
 		P.y = 0.0
 		P.vy = 0.0
 		P.apoyado = true
+	_tick_lava(dt)
 	if P.stDelay <= 0 and P.block == 0:
 		P.st = minf(S.st, P.st + S.stR * dt)
 	P.mp = minf(S.mp, P.mp + S.mpR * dt)
@@ -1008,6 +1014,30 @@ func _tick_jugador(dt):
 	var r = _sala_de(P.x, P.z)
 	if r >= 0:
 		vistas[r] = true
+
+# pisar lava quema sin parar; al salir sigues en llamas unos segundos
+func _tick_lava(dt: float):
+	var dentro: bool = not F.lava.is_empty() and P.y <= 0.15 and P.dash <= 0 and P.leap == null and F.lava_at(P.x, P.z)
+	if dentro:
+		if P.ardiendo <= 0.0:
+			Snd.sfx("fire")
+			P.lava_t = 0.0
+		P.ardiendo = 3.0
+	elif P.ardiendo > 0.0:
+		var llueve: bool = horda.h != null and horda.h.c == Clima.LLUVIA
+		P.ardiendo = maxf(0.0, P.ardiendo - dt * (2.5 if llueve else 1.0))
+	if P.ardiendo <= 0.0:
+		return
+	P.lava_t -= dt
+	if P.lava_t <= 0.0:
+		P.lava_t = 0.45 if dentro else 0.7
+		var antes: float = P.inv
+		P.inv = 0.0
+		_herir((9.0 if dentro else 4.0) * _dm_mul(_amenaza()), null, true)
+		P.inv = antes
+	if randf() < dt * 30:
+		var d := _adelante()
+		efectos.p.fx("flame_02" if randf() < 0.5 else "fire_01", P.x + d.x * 0.9 + randf_range(-0.7, 0.7), P.y + randf_range(0.0, 0.8), P.z + d.z * 0.9 + randf_range(-0.7, 0.7), {"s": 0.5, "s1": 0.1, "life": 0.45, "c": 0xff7020, "vy": 2.0})
 
 func _entrada_raton(dt: float, W, wd):
 	var der = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not ver_panel) or opciones.gatillo(false)
@@ -1365,6 +1395,7 @@ func _crear_copia(id: int, t: int, x: float, z: float, elite: int, sala: int, lv
 	e.m.scale = Vector3.ONE * e.sc
 	e.m.position = Vector3(x, 0, z)
 	add_child(e.m)
+	_adornar(e)
 	e.ph = randf() * 6
 	enemigos[id] = e
 	_estado_copia(e, SPAWN)
@@ -1400,7 +1431,7 @@ func _matar_local(e: Enemigo):
 	var tw = e.m.create_tween()
 	tw.tween_property(e.m, "rotation:x", -PI / 2, 0.45)
 	tw.tween_interval(1.5)
-	tw.tween_property(e.m, "position:y", -2.0, 0.6)
+	tw.tween_property(e.m, "position:y", Gen.alto(e.x, e.z) - 2.0, 0.6)
 	tw.tween_callback(e.m.queue_free)
 	if e.T.has("boss"):
 		cine.jefe_cae(e)
@@ -1426,12 +1457,22 @@ func _matar_local(e: Enemigo):
 	P.st = minf(S.st, P.st + S.voto)
 	if S.festin and not P.down:
 		P.hp = minf(S.hp, P.hp + S.festin)
-	var xp = e.T.xp * (1 + 0.14 * (planta - 1)) * (3 if e.elite else 1) * 0.8
-	if horda.h != null:
+	var xp = e.T.xp * (1 + 0.14 * (planta - 1)) * (3 if e.elite else 1) * (0.8 if e.T.has("boss") else 0.45)
+	if e.T.has("huye"):
+		var botin_ := roundi((220 + 35 * planta) * D.DIFS[dif].r * S.ash)
+		var exp_: float = (75 + 48 * P.lv + 4 * P.lv * P.lv) * 1.1
+		P.ash += botin_
+		_exp(exp_)
+		_orbe(e.x, e.z)
+		efectos.chispas(Vector3(e.x, 1.2, e.z), 60, Color("ffd24a"), 5.0, 0.12, 1.2)
+		Snd.sfx("coins")
+		msg("¡Ladrón cazado! +%d de ceniza" % botin_)
+		xp = 0.0
+	elif horda.h != null:
 		horda.alma(xp * 2, e.x, e.z)
 	else:
 		_exp(xp)
-	P.ash += roundi((80.0 if e.T.has("boss") else e.T.xp * 0.3) * (1 + 0.1 * (planta - 1)) * D.DIFS[dif].r * S.ash * (3 if e.elite else 1))
+	P.ash += roundi((80.0 if e.T.has("boss") else e.T.xp * 0.18) * (1 + 0.1 * (planta - 1)) * D.DIFS[dif].r * S.ash * (3 if e.elite else 1))
 	if randf() < 0.075 * (4 if e.elite else 1) or e.T.has("boss"):
 		_orbe(e.x, e.z)
 	if e.T.has("boss"):
@@ -1542,6 +1583,8 @@ func _habilidad():
 		1:
 			msg("Los enemigos te pierden de vista")
 			P.sombra = 4.0 + S.abN
+			P.sombraA = SOMBRA_ANIM
+			efectos.efk("oscuro", Vector3(P.x, 0.05, P.z), 1.2)
 			P.dashU = 0
 			P.inv = maxf(P.inv, 0.6)
 		2:
@@ -1573,7 +1616,7 @@ func _zona(x: float, z: float, r: float, espera: float, dmg: float, de):
 	var mi = MeshInstance3D.new()
 	mi.mesh = disco
 	mi.material_override = mat
-	mi.position = Vector3(x, 0.03, z)
+	mi.position = Gen.sube(Vector3(x, 0.03, z))
 	add_child(mi)
 	if not de is String and espera > 0:
 		efectos.p.aviso(x, z, r, espera)
@@ -1617,6 +1660,14 @@ func _tick_zonas():
 
 # ---------- proyectiles
 func _proyectil(own: String, pos: Vector3, vel: Vector3, dmg: float, extra := {}):
+	var rel := pos
+	pos = Gen.sube(rel)
+	if own == "foe" and not Gen.colinas.is_empty():
+		# los enemigos apuntan corrigiendo el desnivel que hay hasta ti
+		var plano := Vector2(vel.x, vel.z).length()
+		var lejos := Vector2(P.x - pos.x, P.z - pos.z).length()
+		if plano > 0.1 and lejos > 0.5:
+			vel.y += (Gen.alto(P.x, P.z) - Gen.alto(pos.x, pos.z)) * plano / lejos
 	var bola = SphereMesh.new()
 	bola.radius = maxf(0.08, extra.get("pr", 0.2) * 0.7)
 	bola.height = bola.radius * 2
@@ -1638,11 +1689,13 @@ func _proyectil(own: String, pos: Vector3, vel: Vector3, dmg: float, extra := {}
 	p.merge(extra, true)
 	proys.append(p)
 	if own == "yo":
+		p.pos = rel
 		efectos.p.hechizo_lanzar(p)
+		p.pos = pos
 		if coop.activo():
-			coop.red.emitir("pj", [pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, extra.get("k", ""), extra.get("color", Color.WHITE).to_html(), extra.get("pr", 0.2)])
+			coop.red.emitir("pj", [rel.x, rel.y, rel.z, vel.x, vel.y, vel.z, extra.get("k", ""), extra.get("color", Color.WHITE).to_html(), extra.get("pr", 0.2)])
 	elif own == "foe" and coop.red.anfitrion and extra.get("de") != null:
-		coop.red.emitir("fp", [pos.x, pos.y, pos.z, vel.x, vel.y, vel.z, dmg, extra.get("k", "orbe"), extra.de.id, extra.get("color", Color.WHITE).to_html()])
+		coop.red.emitir("fp", [rel.x, rel.y, rel.z, vel.x, vel.y, vel.z, dmg, extra.get("k", "orbe"), extra.de.id, extra.get("color", Color.WHITE).to_html()])
 
 func _tick_proys(dt):
 	for i in range(proys.size() - 1, -1, -1):
@@ -1658,36 +1711,40 @@ func _tick_proys(dt):
 					obj = e
 			if obj:
 				var v = p.vel.length()
-				var hacia = (Vector3(obj.x, obj.m.alto * obj.sc * 0.6, obj.z) - p.pos).normalized() * v
+				var hacia = (Gen.sube(Vector3(obj.x, obj.m.alto * obj.sc * 0.6, obj.z)) - p.pos).normalized() * v
 				p.vel = p.vel.lerp(hacia, 1 - exp(-dt * 6)).normalized() * v
 		var pasos = maxi(1, int(ceil(p.vel.length() * dt / 0.5)))
 		var muerto = p.life <= 0
 		if p.own == "yo":
+			var alt := Gen.alto(p.pos.x, p.pos.z)
+			p.pos.y -= alt
 			efectos.p.hechizo_estela(p, dt)
+			p.pos.y += alt
 		for q in pasos:
 			if muerto:
 				break
 			p.pos += p.vel * dt / pasos
 			var c = F.cell_at(p.pos.x, p.pos.z)
-			if c == -1 or p.pos.y < 0.03 or p.pos.y > 9:
+			var ry: float = p.pos.y - Gen.alto(p.pos.x, p.pos.z)
+			if c == -1 or ry < 0.03 or p.pos.y > 14:
 				muerto = true
 				break
 			if c >= 0 and c < 1000:
 				for o in F.rooms[c].cols:
-					if Vector2(p.pos.x - o.x, p.pos.z - o.z).length() < o.r * 0.85 and p.pos.y < (99.0 if o.t == "col" else 1.2):
+					if Vector2(p.pos.x - o.x, p.pos.z - o.z).length() < o.r * 0.85 and ry < (99.0 if o.t in ["col", "casa"] else 1.2):
 						muerto = true
 			if p.own == "yo":
 				if p.get("cura", false):
 					for id in coop.aliados:
 						var a = coop.aliados[id]
-						if not muerto and not a.caido and not p.hit.has(id) and Vector2(p.pos.x - a.x, p.pos.z - a.z).length() < 0.8 and absf(p.pos.y - a.y - 1.0) < 1.3:
+						if not muerto and not a.caido and not p.hit.has(id) and Vector2(p.pos.x - a.x, p.pos.z - a.z).length() < 0.8 and absf(ry - a.y - 1.0) < 1.3:
 							p.hit[id] = true
 							var frac: float = minf(0.25, 0.06 * S.heal * (1 + 0.1 * (p.W.lvl - 1)) * sqrt(RAR_M[p.W.r]))
 							coop.red.emitir("hl", [id, frac])
 							efectos.p.cura(a.x, a.y, a.z)
 							flotantes.append({"pos": Vector3(a.x, 2.0, a.z), "t": 0.0, "s": "+%d%%" % roundi(frac * 100), "c": Color("6dff8a")})
 				for e in enemigos.values():
-					if not muerto and e.st != SPAWN and not p.hit.has(e.id) and Vector2(p.pos.x - e.x, p.pos.z - e.z).length() < e.r() + p.pr and p.pos.y < e.m.alto * e.sc + 0.3:
+					if not muerto and e.st != SPAWN and not p.hit.has(e.id) and Vector2(p.pos.x - e.x, p.pos.z - e.z).length() < e.r() + p.pr and ry < e.m.alto * e.sc + 0.3:
 						p.hit[e.id] = true
 						if p.get("k", "") == "jabalinas":
 							e.jav = mini(12, e.jav + 1)
@@ -1697,11 +1754,12 @@ func _tick_proys(dt):
 							p.pierce -= 1
 						elif not _rebotar(p, e):
 							muerto = true
-			elif p.own == "foe" and Vector2(p.pos.x - P.x, p.pos.z - P.z).length() < 0.55 and p.pos.y > P.y - 0.2 and p.pos.y < P.y + 2:
+			elif p.own == "foe" and Vector2(p.pos.x - P.x, p.pos.z - P.z).length() < 0.55 and ry > P.y - 0.2 and ry < P.y + 2:
 				var de = p.get("de")
 				_herir(p.dmg, de if de != null and enemigos.has(de.id) else null, p.has("trampa"))
 				muerto = true
 		if muerto:
+			p.pos.y -= Gen.alto(p.pos.x, p.pos.z)   # para los efectos del impacto
 			if p.get("splash", 0.0) > 0:
 				for e in enemigos.values():
 					if not p.hit.has(e.id) and Vector2(p.pos.x - e.x, p.pos.z - e.z).length() < p.splash + e.r():
@@ -1777,7 +1835,7 @@ func _orbe(x: float, z: float):
 	s.rings = 3
 	m.mesh = s
 	m.material_override = Efectos.mat(Color("ff3020"), 1.0)
-	m.position = Vector3(x, 0.7, z)
+	m.position = Gen.sube(Vector3(x, 0.7, z))
 	add_child(m)
 	orbes.append({"x": x, "z": z, "m": m, "t": 0.0})
 
@@ -1789,7 +1847,7 @@ func _tick_orbes(dt: float):
 		if d < 4 and not P.down and P.hp < S.hp and d > 0.01:
 			o.x += (P.x - o.x) / d * dt * 7
 			o.z += (P.z - o.z) / d * dt * 7
-		o.m.position = Vector3(o.x, 0.7 + sin(o.t * 3) * 0.12, o.z)
+		o.m.position = Gen.sube(Vector3(o.x, 0.7 + sin(o.t * 3) * 0.12, o.z))
 		if d < 0.9 and not P.down and P.hp < S.hp:
 			P.hp = minf(S.hp, P.hp + S.hp * 0.12)
 			Snd.sfx("heal")
@@ -1838,6 +1896,8 @@ func _dm_mul(l: int) -> float:
 # Cuánto aprietan los enemigos en esta planta. Se calcula al entrar en ella, a partir de los jugadores
 # (cuántos, su arma, dones, equipo y vida; el nivel ya cuenta en _amenaza) y la dificultad multiplica.
 var escala := {"vida": 1.0, "dano": 1.0, "cantidad": 1.0}
+const HORDA_SALA := 2.2   # multiplica los enemigos de cada sala
+const DANO_EXTRA := 1.15
 
 func _n_jugadores() -> int:
 	return coop.jugadores()
@@ -1869,7 +1929,7 @@ func _poder(armas_: Array, dones_: Dictionary, piezas_: Array) -> float:
 	return arma * (1 + 0.035 * mini(dones, 40)) * (1 + 0.03 * piezas)
 
 func _dano_enemigo(e: Enemigo) -> float:
-	return e.T.dmg * _dm_mul(e.lv) * (1.3 if e.elite else 1.0) * D.DIFS[dif].dm * escala.dano * pow(1.06, maxi(0, planta - 9))
+	return e.T.dmg * _dm_mul(e.lv) * (1.3 if e.elite else 1.0) * D.DIFS[dif].dm * escala.dano * DANO_EXTRA * pow(1.06, maxi(0, planta - 9))
 
 func _crear(t: int, x: float, z: float, elite: int, sala: int) -> Enemigo:
 	var T_ = D.ET[t]
@@ -1887,6 +1947,7 @@ func _crear(t: int, x: float, z: float, elite: int, sala: int) -> Enemigo:
 	e.m.scale = Vector3.ONE * e.sc
 	e.m.position = Vector3(x, 0, z)
 	add_child(e.m)
+	_adornar(e)
 	e.cd = 0.5 + randf()
 	e.ph = randf() * 6
 	e.vida = T_.hp * _hp_mul(e.lv) * (2.7 if elite else 1.0) * (0.85 if T_.has("boss") else 1.0) * escala.vida * pow(1.1, maxi(0, planta - 9))
@@ -1898,6 +1959,21 @@ func _crear(t: int, x: float, z: float, elite: int, sala: int) -> Enemigo:
 		cine.pedir(e.id)
 	return e
 
+# el ladrón brilla en dorado para que no se pierda
+func _adornar(e: Enemigo):
+	if not e.T.has("huye"):
+		return
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.75, 0.2)
+	l.light_energy = 3.0
+	l.omni_range = 6.0
+	l.position.y = 2.2
+	e.m.add_child(l)
+	var p := Ambiente.particulas(40, Vector3(0.4, 0.9, 0.4), Color(1.0, 0.82, 0.25, 0.95), Vector3(0, 0.6, 0), 0.09, 1.0)
+	p.position.y = 1.0
+	p.local_coords = false
+	e.m.add_child(p)
+
 func _oleadas_de(r: Dictionary) -> Array:
 	var f = planta
 	if r.kind == "boss":
@@ -1905,8 +1981,8 @@ func _oleadas_de(r: Dictionary) -> Array:
 		for i in D.ET.size():
 			if D.ET[i].k == k:
 				return [[[i, 0]]]
-	var b = (6.4 + f * 1.05 + (2.5 if r.kind == "exit" else 0.0)) * (1.5 if F.mut != null and F.mut.id == "horda" else 1.0) * D.DIFS[dif].b * escala.cantidad
-	b = minf(b, 52)
+	var b = (6.4 + f * 1.05 + (2.5 if r.kind == "exit" else 0.0)) * (1.5 if F.mut != null and F.mut.id == "horda" else 1.0) * D.DIFS[dif].b * escala.cantidad * HORDA_SALA
+	b = minf(b, 110)
 	var av = range(D.ET.size()).filter(func(i): return not D.ET[i].has("boss") and D.ET[i].get("min", 99) <= f)
 	var todos = []
 	var cnt = {"far": 0, "sup": 0, "bomb": 0}
@@ -1930,7 +2006,7 @@ func _oleadas_de(r: Dictionary) -> Array:
 	mezcla = mezcla.slice(0, 4)
 	if not mezcla.any(func(i): return not lejos.call(D.ET[i]) and D.ET[i].cost <= 1):
 		mezcla.append(av[0])
-	while b > 0.6 and todos.size() < 34:
+	while b > 0.6 and todos.size() < 70:
 		var o = mezcla.filter(func(i):
 			var t = D.ET[i]
 			return t.cost <= b + 0.3 and not (lejos.call(t) and cnt.far >= 2 + f / 3.0) and not (t.ai in ["support", "heal"] and cnt.sup > 0) and not (t.ai == "bomb" and cnt.bomb >= 2 + f / 4.0))
@@ -1947,7 +2023,7 @@ func _oleadas_de(r: Dictionary) -> Array:
 		if t.ai == "bomb":
 			cnt.bomb += 1
 	var w = []
-	var size = clampi(5 + f / 2, 5, 12)
+	var size = clampi(9 + f, 10, 22)   # cuántos salen a la vez
 	while not todos.is_empty():
 		w.append(todos.slice(0, size))
 		todos = todos.slice(size)
@@ -2081,7 +2157,7 @@ func _tick_modelos(_dt):
 		if e.st == MOVE and randf() < _dt * 0.05:
 			Snd.voz(e.T.k, 4, Vector2(e.x - P.x, e.z - P.z).length(), 0.45)
 		var m: Modelo = e.m
-		m.position = Vector3(e.x, m.K.get("fly", 0.0) * e.sc + (sin(tiempo * 2 + e.ph) * 0.1 if m.K.has("fly") else 0.0), e.z)
+		m.position = Gen.sube(Vector3(e.x, m.K.get("fly", 0.0) * e.sc + (sin(tiempo * 2 + e.ph) * 0.1 if m.K.has("fly") else 0.0), e.z))
 		m.rotation.y = e.yaw
 		match e.st:
 			SPAWN:
@@ -2125,6 +2201,13 @@ func _montar_arma():
 	manos.vestir(P.cls, Aspecto.de(meta, P.cls))
 	manos.ultima = ""
 
+const SOMBRA_ANIM := 0.8
 func _animar_arma(dt):
 	if manos != null:
 		manos.pose(dt)
+		# al fundirse en las sombras las manos suben a cubrirse la cara y bajan
+		var k := 0.0
+		if not P.is_empty() and P.sombraA > 0:
+			k = sin(PI * (1.0 - P.sombraA / SOMBRA_ANIM))
+		manos.position = Vector3(0, 0.17 * k, 0.12 * k)
+		manos.rotation = Vector3(0.35 * k, 0, 0.12 * k)

@@ -62,7 +62,7 @@ func _respuesta(resultado: int, codigo: int, _cab: PackedStringArray, cuerpo: Pa
 	etiqueta = str(r.tag_name)
 	# si ya se intentó con esta y seguimos en la vieja, no se entra en bucle
 	if FileAccess.get_file_as_string(INTENTADA) == etiqueta:
-		_texto.text = "No se pudo instalar la versión %s: descárgala de GitHub" % etiqueta
+		_texto.text = D.t("No se pudo instalar la versión %s: descárgala de GitHub") % etiqueta
 		return
 	for a in r.get("assets", []):
 		var url := str(a.get("browser_download_url", ""))
@@ -77,24 +77,24 @@ func _descargado(resultado: int, codigo: int, _cab: PackedStringArray, _cuerpo: 
 	var ruta := "user://" + nombre_paquete()
 	var f := FileAccess.open(ruta, FileAccess.READ)
 	if resultado != HTTPRequest.RESULT_SUCCESS or codigo != 200 or f == null or f.get_length() != _tam:
-		_texto.text = "No se pudo descargar la actualización"
+		_texto.text = D.t("No se pudo descargar la actualización")
 		return
 	fichero = ProjectSettings.globalize_path(ruta)
 
 func _process(_dt: float):
 	if _http and _tam > 0:
-		_texto.text = "Descargando la versión %s… %d %%" % [etiqueta, 100 * _http.get_downloaded_bytes() / _tam]
+		_texto.text = D.t("Descargando la versión %s… %d %%") % [etiqueta, 100 * _http.get_downloaded_bytes() / _tam]
 	if fichero == "":
 		return
 	if j.modo != "menu" or j.coop.red.on:
-		_texto.text = "Versión %s lista: se instalará al volver al menú" % etiqueta
+		_texto.text = D.t("Versión %s lista: se instalará al volver al menú") % etiqueta
 		return
 	_instalar()
 
 func _instalar():
 	var paquete := fichero
 	fichero = ""
-	_texto.text = "Instalando la versión %s…" % etiqueta
+	_texto.text = D.t("Instalando la versión %s…") % etiqueta
 	var marca := FileAccess.open(INTENTADA, FileAccess.WRITE)
 	if marca:
 		marca.store_string(etiqueta)
@@ -107,4 +107,4 @@ func _instalar():
 		OS.set_restart_on_exit(true, OS.get_cmdline_args())
 		get_tree().quit()
 		return
-	_texto.text = "No se pudo instalar la actualización"
+	_texto.text = D.t("No se pudo instalar la actualización")

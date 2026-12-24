@@ -68,6 +68,9 @@ func entrada():
 	add_child(figura)
 	c.nombre = "Planta %d · %s" % [j.planta, j.F.nombre]
 	c.lore = "Comienza el descenso"
+	if j.horda.h != null:
+		c.nombre = "Modo Horda"
+		c.lore = "Aguanta las oleadas"
 	c.t_cartel = 3.0
 	Snd.sfx("portal")
 	j.efectos.anillo(ini.x, ini.z, 3.0, Color("a060ff"), 0.9)

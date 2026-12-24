@@ -172,6 +172,18 @@ func _op(n: String, d: String, f: Callable, c := Color("e8dcc0"), x := false, i 
 func _info_arma(w: Dictionary) -> Dictionary:
 	return {"i": "w_" + w.b, "t": nombre_arma(w) + " · " + RAR_N[w.r], "c": Color(RAR_C[w.r]), "d": desc_arma(w)}
 
+# fundir no se puede deshacer: se pregunta antes. «No» devuelve las cartas de antes
+func confirmar_fundir(que: String, valor: int, info: Dictionary):
+	var antes = {"t": j.cartas_titulo, "s": j.cartas_sub, "ops": j.cartas, "c": j.cartas_cerrable, "x": j.cartas_extra}
+	var ops = [
+		_op("No, volver", "Aún no lo fundas", func():
+			j.mostrar_cartas(antes.t, antes.s, antes.ops, antes.c, antes.x), Color("e8dcc0"), false, "puerta"),
+		_op("Sí, fundir", "Se destruye y ganas %d de ceniza" % valor, func():
+			P.ash += valor
+			Snd.sfx("pick")
+			j.cerrar_cartas(), Color("ff8a6a"), false, "fundir")]
+	j.mostrar_cartas("¿Fundir %s?" % que, "No se puede deshacer", ops, false, {"info": info})
+
 func carta_arma(w: Dictionary, nota := "", precio := 0, pagar := Callable(), volver := Callable()):
 	var cerrar = func():
 		j.cerrar_cartas()
@@ -190,9 +202,7 @@ func carta_arma(w: Dictionary, nota := "", precio := 0, pagar := Callable(), vol
 			cerrar.call(), Color(RAR_C[P.w[i].r]), false, "w_" + P.w[i].b))
 	if precio == 0 and not pagar.is_valid():
 		ops.append(_op("Fundirla", "No te la quedas: +%d de ceniza" % valor, func():
-			P.ash += valor
-			Snd.sfx("pick")
-			j.cerrar_cartas(), Color("e8dcc0"), false, "fundir"))
+			confirmar_fundir(nombre_arma(w), valor, _info_arma(w)), Color("e8dcc0"), false, "fundir"))
 	else:
 		ops.append(_op("No comprar", "Volver a la tienda" if volver.is_valid() else "No pagas nada", cerrar, Color("e8dcc0"), false, "puerta"))
 	j.mostrar_cartas(nombre_arma(w), nota.strip_edges(), ops, false, {"info": _info_arma(w)})
@@ -215,9 +225,7 @@ func carta_equipo(it: Dictionary, nota := ""):
 		for i in ranuras:
 			ops.append(_op("Quitarte " + EQB[P.eq[i].b][0], desc_equipo(P.eq[i]), poner.bind(i), Color(RAR_C[P.eq[i].r]), false, "e_" + tipo))
 	ops.append(_op("Fundirlo", "No te lo quedas: +%d de ceniza" % valor, func():
-		P.ash += valor
-		Snd.sfx("pick")
-		j.cerrar_cartas(), Color("e8dcc0"), false, "fundir"))
+		confirmar_fundir(EQB[it.b][0], valor, {"i": "e_" + tipo, "t": EQB[it.b][0] + " · " + RAR_N[it.r], "c": Color(RAR_C[it.r]), "d": desc_equipo(it)}), Color("e8dcc0"), false, "fundir"))
 	j.mostrar_cartas(EQB[it.b][0], nota.strip_edges(), ops, false, {"info": {"i": "e_" + tipo, "t": RANURAS[ranuras[0]][1] + " · " + RAR_N[it.r], "c": Color(RAR_C[it.r]), "d": desc_equipo(it)}})
 
 func xp_falta(lv: int) -> float:
@@ -250,20 +258,20 @@ func abrir_cofre(c: Dictionary):
 		Snd.sfx(sonido)
 		j.cerrar_cartas()
 	var bolsa = [
-		[3.0, _op(EQB[it.b][0], "Equipo (%s): %s" % [RAR_N[it.r], desc_equipo(it)], func(): carta_equipo(it, "Del cofre. "), Color(RAR_C[it.r]))],
+		[3.0, _op(EQB[it.b][0], "Equipo (%s): %s" % [RAR_N[it.r], desc_equipo(it)], func(): carta_equipo(it, "Del cofre. "), Color(RAR_C[it.r]), false, "e_" + EQB[it.b][1])],
 		[1.4, _op("Templar " + D.WP[w.b].n.to_lower(), "El arma de tu mano sube a +%d: daño %d → %d" % [w.lvl, roundi(j._dano_arma(w)), roundi(j._dano_arma(mas))], cerrar.bind("altar", func():
 			w.lvl += 1
-			j._recalc()), Color("ff8a6a"))],
-		[0.55 if not dones_posibles().is_empty() else 0.0, _op("Un don", "Eliges una mejora nueva", cerrar.bind("pick", func(): P.lvQ += 1), Color("ffd27a"))],
+			j._recalc()), Color("ff8a6a"), false, "w_" + w.b)],
+		[0.55 if not dones_posibles().is_empty() else 0.0, _op("Un don", "Eliges una mejora nueva", cerrar.bind("pick", func(): P.lvQ += 1), Color("ffd27a"), false, "don")],
 		[1.0, _op("Agua bendita", "Te cura toda la vida y el maná", cerrar.bind("heal", func():
 			P.hp = S.hp
-			P.mp = S.mp), Color("8dffb0"))],
-		[1.0, _op("Un frasco", "Cura el 40 %% de tu vida. Llevas %d" % P.flasks, cerrar.bind("flask", func(): P.flasks += 1), Color("ff7a8a"))],
-		[0.35, _op("Dos frascos", "Llevas %d, tendrás %d" % [P.flasks, P.flasks + 2], cerrar.bind("flask", func(): P.flasks += 2), Color("ff7a8a"))],
-		[1.0, _op("Más ceniza", "+%d. Se gasta en el altar y en el mercader" % a2, cerrar.bind("coins", func(): P.ash += a2), Color("ffd27a"))],
+			P.mp = S.mp), Color("8dffb0"), false, "cura")],
+		[1.0, _op("Un frasco", "Cura el 40 %% de tu vida. Llevas %d" % P.flasks, cerrar.bind("flask", func(): P.flasks += 1), Color("ff7a8a"), false, "frasco")],
+		[0.35, _op("Dos frascos", "Llevas %d, tendrás %d" % [P.flasks, P.flasks + 2], cerrar.bind("flask", func(): P.flasks += 2), Color("ff7a8a"), false, "frasco")],
+		[1.0, _op("Más ceniza", "+%d. Se gasta en el altar y en el mercader" % a2, cerrar.bind("coins", func(): P.ash += a2), Color("ffd27a"), false, "ceniza")],
 		[1.0, _op("Un hueso de santo", "+%d de experiencia" % x, func():
 			j.cerrar_cartas()
-			j._exp(x), Color("d8b8ff"))]]
+			j._exp(x), Color("d8b8ff"), false, "hueso")]]
 	var ops = []
 	var quedan = bolsa.filter(func(q): return q[0] > 0)
 	while ops.size() < 3 and not quedan.is_empty():
@@ -453,6 +461,98 @@ func tienda():
 				tienda(), o.get("col", Color("e8dcc0")), x, o.i, etiqueta))
 	j.mostrar_cartas("El huesero" if H else "El mercader", ("Aquí se paga con vida máxima: −%d %% ya entregado" % P.hpCut) if H else "Tienes %d de ceniza" % P.ash, ops, true, {"tipo": "tienda"})
 
+# ---------- vendedores de la aldea (modo Horda): género distinto cada oleada
+const PUESTOS := {"herrero": ["El herrero", "Acero recién salido de la fragua"], "posadera": ["La posadera", "Algo caliente antes de la siguiente oleada"],
+	"buhonero": ["El buhonero", "De todo un poco. No preguntes de dónde"]}
+
+func genero(quien: String) -> Array:
+	var ronda: int = j.horda.h.w
+	var R = Azar.new(Azar.hash2((j.semilla ^ quien.hash()) + P.cls * 7919, ronda * 131 + 9))
+	var f: int = j.planta
+	var w0 = P.w[P.cur]
+	var libres = AFX.keys().filter(func(k): return not k in w0.get("a", []))
+	var x = roundi(xp_falta(P.lv) * 0.5)
+	var precio = func(w): return roundi((38 + 13 * f) * pow([1.0, 1.2, 1.45, 1.8][w.r], 2.2) * (1 + 0.11 * (w.lvl - 1)) / 5.0) * 5
+	var arma = func(id, raro: bool):
+		var w = tirar_arma(raro, R)
+		return {"id": id, "n": nombre_arma(w), "d": desc_arma(w), "c": precio.call(w), "w": w, "i": "w_" + w.b, "col": Color(RAR_C[w.r])}
+	var mas := []
+	var fijo := []
+	match quien:
+		"herrero":
+			fijo = [arma.call("a", R.f() < 0.35), arma.call("b", true)]
+			mas = [
+				{"id": "temple", "i": "t_filo", "n": "Piedra de temple", "d": nombre_arma(w0) + ": sube dos niveles", "c": 55 + 30 * w0.lvl, "f": func(): w0.lvl += 2},
+				{"id": "forja", "i": "t_filo", "n": "Forja a fondo", "d": nombre_arma(w0) + ": sube cinco niveles", "c": 140 + 60 * w0.lvl, "f": func(): w0.lvl += 5},
+				{"id": "encanta", "i": "encantar", "n": "Encantar el arma", "d": "Añade una propiedad al azar a " + nombre_arma(w0), "c": 85 + 20 * f, "no": w0.get("a", []).size() > 1 or libres.is_empty() or D.WP[w0.b].has("heal"), "f": func():
+					w0.a = w0.get("a", []) + [libres.pick_random()]
+					w0.r = maxi(w0.r, 1)},
+				{"id": "afila", "i": "t_filo", "n": "Afilado fino", "d": "+12 % de daño el resto de la partida", "c": 110 + 26 * f, "f": func(): _don_fijo(["t_filo", "c_filo", "h_filo", "b_filo", "n_filo"][P.cls])},
+				{"id": "pieza", "i": "don", "n": "Pieza de armadura", "d": "Una pieza de equipo recién forjada", "c": 90 + 22 * f, "f": func(): carta_equipo(tirar_equipo(R.f() < 0.3), "Del herrero. "), "cartas": true}]
+		"posadera":
+			mas = [
+				{"id": "cura", "i": "cura", "n": "Caldo de monja", "d": "Te cura del todo", "c": 18 + 4 * f, "no": P.hp >= S.hp, "f": func(): P.hp = S.hp},
+				{"id": "frasco", "i": "frasco", "n": "Rellenar frasco", "d": "Rellena un frasco vacío: llevas %d de %d" % [P.flasks, S.fl], "no": P.flasks >= S.fl, "c": 28 + 6 * f, "f": func(): P.flasks = mini(S.fl, P.flasks + 1)},
+				{"id": "extra", "i": "frasco", "n": "Frasco de reserva", "d": "Un frasco de más", "c": 70 + 10 * f, "f": func(): P.flasks += 1},
+				{"id": "estofado", "i": "cura", "n": "Estofado de la casa", "d": "+20 de vida máxima", "c": 80 + 18 * f, "f": func():
+					_don_fijo("vigor")
+					P.hp = minf(S.hp, P.hp + 20)},
+				{"id": "pan", "i": "don", "n": "Pan de centeno", "d": "+6 % de velocidad", "c": 75 + 15 * f, "f": func(): _don_fijo("c_vel")},
+				{"id": "vino", "i": "don", "n": "Vino especiado", "d": "Más aguante y lo recuperas antes", "c": 70 + 14 * f, "f": func(): _don_fijo("c_aire")}]
+		"buhonero":
+			fijo = [arma.call("a", true)]
+			var caro = arma.call("oro", true)
+			caro.w.r = 3
+			caro.w.lvl += 2
+			caro = {"id": "oro", "n": nombre_arma(caro.w), "d": desc_arma(caro.w), "c": precio.call(caro.w), "w": caro.w, "i": "w_" + caro.w.b, "col": Color(RAR_C[3])}
+			mas = [caro,
+				{"id": "don", "i": "don", "n": "Un don", "d": "Eliges una mejora entre tres", "c": 125 + 28 * f, "f": func(): P.lvQ += 1},
+				{"id": "hueso", "i": "hueso", "n": "Hueso de santo", "d": "+%d de experiencia" % x, "c": 55 + 11 * f, "f": func(): j._exp(x)},
+				{"id": "reliquia", "i": "don", "n": "Fardo sin abrir", "d": "Una pieza de equipo de las buenas", "c": 170 + 30 * f, "f": func(): carta_equipo(tirar_equipo(true), "Del buhonero. "), "cartas": true},
+				{"id": "cirio", "i": "cirio", "n": "Cirio bendito", "d": "Una vida más. Solo una vez por partida", "c": 500 + 120 * f, "no": P.cirio or j.vidas >= 3 + j.meta.up("cirio"), "f": func():
+					j.vidas += 1
+					P.cirio = true}]
+	var orden = []
+	for o in mas:
+		orden.append([R.f(), o])
+	orden.sort_custom(func(p, q): return p[0] < q[0])
+	return fijo + orden.slice(0, 5 - fijo.size()).map(func(q): return q[1])
+
+func _don_fijo(k: String):
+	P.boons[k] = P.boons.get(k, 0) + 1
+	j._recalc()
+
+func puesto(quien: String):
+	var ronda: int = j.horda.h.w
+	if P.get("compras_horda", {}).get("w", -1) != ronda:
+		P.compras_horda = {"w": ronda}
+	if j.cartas_extra.get("tipo", "") != "tienda":
+		Snd.sfx("shop")
+	var ops = []
+	for o in genero(quien):
+		var clave: String = quien + "/" + str(o.id)
+		var vendido: bool = P.compras_horda.has(clave)
+		var pagar = func() -> bool:
+			if P.compras_horda.has(clave) or P.ash < o.c:
+				return false
+			P.ash -= o.c
+			P.compras_horda[clave] = true
+			j.meta.d.compras += 1
+			Snd.sfx("coins")
+			return true
+		ops.append(_op(o.n, o.d, func():
+			if o.has("w"):
+				carta_arma(o.w, "A la venta. ", o.c, pagar, puesto.bind(quien))
+			elif pagar.call():
+				if o.has("cartas"):
+					j.cerrar_cartas()
+					o.f.call()
+				else:
+					o.f.call()
+					j._recalc()
+					puesto(quien), o.get("col", Color("e8dcc0")), vendido or o.get("no", false) or P.ash < o.c, o.i, "Vendido" if vendido else "%d de ceniza" % o.c))
+	j.mostrar_cartas(PUESTOS[quien][0], "%s · Tienes %d de ceniza" % [PUESTOS[quien][1], P.ash], ops, true, {"tipo": "tienda"})
+
 # ---------- cofres en el mapa
 func nueva_planta():
 	cofres.clear()
@@ -502,6 +602,10 @@ func usable() -> Dictionary:
 			return {"t": "Rezar en el altar", "f": usar_altar}
 		if c.t == "shop" and d < 2.8:
 			return {"t": "Comerciar", "f": tienda}
+		if c.t == "puesto" and d < 2.6 and j.horda.h != null:
+			if j.horda.h.s == 1:
+				return {"t": "Vuelve cuando acabe la oleada", "f": func(): pass}
+			return {"t": "Comerciar", "f": puesto.bind(c.q)}
 	if r.kind == "evento" and P.ev_planta != j.planta and Vector2(r.x - P.x, r.z - P.z).length() < 3:
 		return {"t": ["Rezar ante el altar de sangre", "Acercarte a la fuente", "Hablar con el mercader oscuro"][int(r.ev)], "f": [altar_sangre, fuente, oscuro][int(r.ev)]}
 	if r.kind == "estatua" and Vector2(r.x - P.x, r.z - P.z).length() < 3.2:

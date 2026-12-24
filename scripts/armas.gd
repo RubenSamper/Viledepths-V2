@@ -134,13 +134,13 @@ func especial(W, wd, pw: float) -> bool:
 
 func apuntar(rng: float) -> Dictionary:
 	var f = j._adelante()
-	var o = ojos()
+	var o = Gen.sube(ojos())
 	var pared = rng
 	var d = 0.4
 	while d < rng:
 		var q = o + f * d
 		var c = j.F.cell_at(q.x, q.z)
-		var choca = c == -1 or q.y < 0.05 or q.y > 9
+		var choca = c == -1 or q.y - Gen.alto(q.x, q.z) < 0.05 or q.y > 12
 		if not choca and c < 1000:
 			for col in j.F.rooms[c].cols:
 				if col.t == "col" and Vector2(q.x - col.x, q.z - col.z).length() < col.r:
@@ -152,7 +152,7 @@ func apuntar(rng: float) -> Dictionary:
 	var mejor = null
 	var bs = 1.0
 	for e in vivos():
-		var p = Vector3(e.x, alto(e) * 0.6, e.z)
+		var p = Gen.sube(Vector3(e.x, alto(e) * 0.6, e.z))
 		var v = p - o
 		var l = maxf(0.001, v.length())
 		var R = e.r() + 0.15
@@ -174,7 +174,8 @@ func apuntar(rng: float) -> Dictionary:
 			mejor = e
 	if mejor:
 		return {"e": mejor, "p": Vector3(mejor.x, alto(mejor) * 0.6, mejor.z)}
-	return {"e": null, "p": o + f * pared}
+	var fin: Vector3 = o + f * pared
+	return {"e": null, "p": Vector3(fin.x, fin.y - Gen.alto(fin.x, fin.z), fin.z)}
 
 const ROJO := Color("ff2038")
 
@@ -737,7 +738,7 @@ func _plantar(W):
 	banderas.clear()
 	var g = Node3D.new()
 	fx.add_child(g)
-	g.position = Vector3(x, 0, z)
+	g.position = Gen.sube(Vector3(x, 0, z))
 	var arma = MeshInstance3D.new()
 	arma.mesh = j.manos._guardada("arma:estandarte", j.manos.datos.armas.estandarte)
 	var mat = Modelos.material_color()
@@ -817,7 +818,7 @@ func _invocar(W, pw: float):
 	var c = Vector3(P.x + f.x * 1.6, P.y + 1.7, P.z + f.z * 1.6)
 	var g = Node3D.new()
 	fx.add_child(g)
-	g.position = c
+	g.position = Gen.sube(c)
 	var ala = PrismMesh.new()
 	ala.size = Vector3(0.45, 0.12, 0.03)
 	var bichos = []
@@ -842,7 +843,7 @@ func _muro():
 	Snd.sfx("slam")
 	var m = Node3D.new()
 	fx.add_child(m)
-	m.position = Vector3(c.x, -1.4, c.y)
+	m.position = Gen.sube(Vector3(c.x, -1.4, c.y))
 	for i in range(-4, 5):
 		var cono = CylinderMesh.new()
 		cono.top_radius = 0.0
@@ -894,7 +895,7 @@ func _marcar_ancla(alcance: float, lleno: bool):
 		fin = q
 		d += 0.5
 	marca_ancla.material_override = Efectos.mat(Color("ffd27a") if lleno else Color("9fd0ff"))
-	marca_ancla.position = Vector3(fin.x, 0.08, fin.y)
+	marca_ancla.position = Gen.sube(Vector3(fin.x, 0.08, fin.y))
 	marca_ancla.scale = Vector3.ONE * (0.6 + 0.25 * sin(j.tiempo * 10) * (1.0 if lleno else 0.3))
 	marca_ancla.visible = true
 
@@ -911,7 +912,7 @@ func fin_proyectil(p: Dictionary):
 	if p.get("k", "") == "hacha_v":
 		var m = Node3D.new()
 		fx.add_child(m)
-		m.position = Vector3(p.pos.x, 0.25, p.pos.z)
+		m.position = Gen.sube(Vector3(p.pos.x, 0.25, p.pos.z))
 		if Modelos.mx("w_hachaA") != null:
 			m.add_child(Modelos.pieza("w_hachaA"))
 		hachas.append({"p": Vector2(p.pos.x, p.pos.z), "t": 0.0, "m": m})
@@ -1158,7 +1159,7 @@ func _tick_discos(dt: float):
 						d.rb = 0
 						d.back = true
 						d.hit.clear()
-		d.m.position = d.p
+		d.m.position = Gen.sube(d.p)
 		d.m.rotate_y(dt * 24)
 
 func _tick_vacios(dt: float):
@@ -1181,7 +1182,7 @@ func _tick_vacios(dt: float):
 				var v = Vector2(o.p.x - e.x, o.p.z - e.z)
 				var k = v.normalized() * minf(6.0, v.length() * 2.2)
 				j._golpe_directo(e, o.dmg * 0.1, k.x, k.y, true)
-		o.m.position = o.p
+		o.m.position = Gen.sube(o.p)
 		o.m.get_child(0).rotate_x(dt * 3)
 		o.m.get_child(0).rotate_z(dt * 2)
 
@@ -1209,7 +1210,7 @@ func _tick_nubes(dt: float):
 			c.bite = 0.6
 			fx.chispas(Vector3(tg.x, alto(tg) * 0.7, tg.z), 5, Color("b02020"), 1.6, 0.07, 0.4)
 			j._golpe_directo(tg, c.dmg * randf_range(0.9, 1.1) * (1.25 if frenesi > j.tiempo else 1.0), 0, 0)
-		c.g.position = c.p
+		c.g.position = Gen.sube(c.p)
 		for o in c.b:
 			o.a += o.s * dt
 			o.f += dt * 26
@@ -1221,7 +1222,7 @@ func _tick_muros(dt: float):
 	for i in range(muros.size() - 1, -1, -1):
 		var w = muros[i]
 		w.t += dt
-		w.m.position.y = minf(0, -1.4 + w.t * 7) - maxf(0, w.t - 4.6) * 4
+		w.m.position.y = Gen.alto(w.c.x, w.c.y) + minf(0, -1.4 + w.t * 7) - maxf(0, w.t - 4.6) * 4
 		for e in vivos():
 			var v = Vector2(e.x - w.c.x, e.z - w.c.y)
 			if absf(v.dot(w.p)) < 3 and absf(v.x * w.p.y - v.y * w.p.x) < 1.2:

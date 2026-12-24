@@ -1,6 +1,7 @@
 extends RefCounted
 # Lo que vuela se ve como el objeto de verdad (PK y addProj del original).
 const Modelos = preload("res://scripts/modelos.gd")
+const Roca = preload("res://scripts/roca.gd")
 const GIRAN := ["arrojadiza", "geoda"]   # dan volteretas en el aire
 const MADERA := 0x9a8050
 const HUESO := 0xd8ccb0
@@ -74,17 +75,11 @@ static func crear(k: String, color: Color) -> Node3D:
 		"grimorio":
 			_cono(n, 0.05, 0.45, 4, HUESO, 0.0)
 		"geoda":
-			var roca = SphereMesh.new()
-			roca.radius = 0.17
-			roca.height = 0.34
-			roca.radial_segments = 5
-			roca.rings = 2
-			var st = SurfaceTool.new()
-			st.create_from(roca, 0)
-			st.deindex()
-			st.set_smooth_group(-1)
-			st.generate_normals()
-			_pieza(n, st.commit(), _mat(0x91877a))
+			var mat := _mat(Roca.COLOR)
+			mat.albedo_texture = Roca.textura()
+			mat.emission_texture = mat.albedo_texture
+			mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+			_pieza(n, Roca.malla(0.17), mat)
 			n.scale = Vector3.ONE * randf_range(0.82, 1.18)
 		_:
 			n.free()

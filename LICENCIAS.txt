@@ -109,3 +109,6 @@ Versión de Godot
   Godot Engine (MIT): https://godotengine.org/license
   Effekseer for Godot (MIT): addons/effekseer/LICENSE
   Efectos de muestra de Effekseer (CC0): efectos_efk/LEEME.txt
+
+
+Aldea del modo Horda: "LowPoly Medieval Village Pack" de Quaternius (https://quaternius.com), CC0 1.0 (dominio público). Convertida a datos/aldea.json.

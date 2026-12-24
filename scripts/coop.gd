@@ -146,8 +146,8 @@ func _estado() -> Dictionary:
 		st.w = {
 			"r": j.semilla, "f": j.planta, "d": j.dif, "l": j.vidas, "wn": wn,
 			"c": j.limpias.keys(), "a": j.activas.keys(), "esc": j.escala, "pc": cerradas.keys(),
-			"hz": 0 if H == null else [H.w, H.s, _r(H.t), H.left, 1 if H.boss else 0],
-			"e": j.enemigos.values().slice(0, 60).map(func(e):
+			"hz": 0 if H == null else [H.w, H.s, _r(H.t), H.left, 1 if H.boss else 0, H.c, _r(H.ct), _r(H.dur), _r(H.cd), _r(H.lad)],
+			"e": _ladron_primero(j.enemigos.values()).slice(0, 60).map(func(e):
 				return [e.id, D.ET.find(e.T), _r(e.x), _r(e.z), _r(e.yaw), _r(e.hp), _r(e.vida), e.st, e.elite, e.lv,
 					(1 if e.burn > 0 else 0) | (2 if e.slow > 0 else 0), e.room]),
 		}
@@ -697,7 +697,7 @@ func _tick_mi_marca():
 	if marca_mia != null:
 		marca_mia.visible = ver
 		if ver:
-			marca_mia.position = Vector3(j.P.x, 0, j.P.z)
+			marca_mia.position = Gen.sube(Vector3(j.P.x, 0, j.P.z))
 
 func _tick_aliados(dt: float):
 	_tick_mi_marca()
@@ -747,7 +747,7 @@ func _tick_aliados(dt: float):
 		a.t += dt * (clampf(v / 5.0, 0.6, 1.8) if v > 0.4 else 1.0)
 		a.t_caido = a.t_caido + dt if a.caido else 0.0
 		var m: Modelo = a.m
-		m.position = Vector3(a.x, a.y, a.z)
+		m.position = Gen.sube(Vector3(a.x, a.y, a.z))
 		m.rotation = Vector3(0, a.yaw, 0)
 		var arma: String = a.clave[1]
 		var golpe: String = ATAQUE.get(arma, "chop")
@@ -772,14 +772,14 @@ func _tick_aliados(dt: float):
 		if a.marca.visible:
 			var pulso := 0.5 + 0.5 * sin(j.tiempo * (10.0 if a.queda <= 5 else 4.0))
 			var cerca := clampf((Vector2(j.P.x - a.x, j.P.z - a.z).length() - 1.5) / 5.0, 0.12, 1.0)
-			a.marca.position = Vector3(a.x, 0, a.z)
+			a.marca.position = Gen.sube(Vector3(a.x, 0, a.z))
 			a.marca.get_child(0).material_override.albedo_color.a = (0.16 + 0.18 * pulso) * cerca
 			a.marca.get_child(1).material_override.albedo_color.a = 0.45 + 0.5 * pulso
 			a.marca.get_child(1).scale = Vector3(1 + 0.3 * pulso, 0.15, 1 + 0.3 * pulso)
 		a.etiqueta.modulate = Color("ff5a40") if a.caido else Color(D.CLS[a.cls].col)
 		a.etiqueta.no_depth_test = true
-		a.etiqueta.position = Vector3(a.x, 2.35 if not a.caido else 0.9, a.z)
-		a.etiqueta.text = a.nombre + (" ha caído" if a.caido else "  %d%%" % roundi(float(q.hp) * 100))
+		a.etiqueta.position = Gen.sube(Vector3(a.x, 2.35 if not a.caido else 0.9, a.z))
+		a.etiqueta.text = a.nombre + (D.t(" ha caído") if a.caido else "  %d%%" % roundi(float(q.hp) * 100))
 	for id in aliados.keys():
 		if not ids.has(id):
 			var a = aliados[id]
@@ -802,3 +802,11 @@ func _entero(it: Dictionary) -> Dictionary:
 	if o.has("r"):
 		o.r = int(o.r)
 	return o
+
+# en la foto solo caben 60 enemigos: que el ladrón nunca se quede fuera
+func _ladron_primero(lista: Array) -> Array:
+	for i in lista.size():
+		if lista[i].T.has("huye"):
+			lista.push_front(lista.pop_at(i))
+			break
+	return lista

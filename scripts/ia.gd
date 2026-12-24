@@ -1,8 +1,10 @@
 extends RefCounted
 # IA de enemigos y jefes (game.js ai(), ia.js, caos.js, fases.js)
-const AGR_CD := 0.6
-const AGR_SP := 1.12
-const AGR_ATA := 4
+const AGR_CD := 0.42     # descanso entre ataques (menos = atacan más seguido)
+const AGR_SP := 1.24     # velocidad al perseguir
+const AGR_ATA := 6       # cuántos te atacan a la vez
+const JEFE_CD := 0.8
+const JEFE_SP := 1.1
 const HEAL_T := 1.1
 const HEAL_R := 11.0
 const CAOS_MAX := 8.0
@@ -426,6 +428,8 @@ func _paso(e, dt: float):
 	_fase(e)
 	var furia: bool = jefe and D_.fase >= 2
 	var k = (0.5 if e.slow > 0 else 1.0) * (1.35 if e.elite == 1 else 1.0) * (1.25 if F.mut != null and F.mut.id == "prisa" else 1.0) * ([1.0, 1.0, 1.1, 1.24][D_.fase] if jefe else 1.0)
+	if not jefe and not t.has("huye") and e.st != j.SPAWN and not invisible():
+		k *= _reflejos(e, D_)
 	if absf(e.kx) + absf(e.kz) > 0.1:
 		j.mover(e, e.kx * dt, e.kz * dt, t.r * 0.8, e.room, false)
 		var q = exp(-dt * 7)
@@ -442,6 +446,9 @@ func _paso(e, dt: float):
 				estado(e, j.MOVE)
 			e.cd = maxf(e.cd, 0.5)
 			return
+	if t.has("huye"):
+		_huir(e, dt, k)
+		return
 	var dx: float = P.x - e.x
 	var dz: float = P.z - e.z
 	var d := maxf(0.001, Vector2(dx, dz).length())
@@ -450,13 +457,13 @@ func _paso(e, dt: float):
 		_especial_jefe(e, dt)
 	match e.st:
 		j.STAG:
-			if e.st_t > 0.45:
+			if e.st_t > 0.3:   # se rehacen antes de un golpe
 				estado(e, j.MOVE)
 				e.cd = maxf(e.cd, 0.3)
 		j.REC:
 			if e.st_t > t.rec * (0.6 if furia else 1.0):
 				estado(e, j.MOVE)
-				e.cd = t.cd * randf_range(0.7, 1.3) * (0.55 if furia else 1.0) * (1.0 if jefe else AGR_CD)
+				e.cd = t.cd * randf_range(0.7, 1.3) * (0.55 if furia else 1.0) * (JEFE_CD if jefe else AGR_CD)
 		j.WIND:
 			if e.st_t < t.wind * 0.55 and t.ai != "pounce":
 				e.yaw += clampf(j._dif_ang(quiero, e.yaw), -5 * dt, 5 * dt)
@@ -480,12 +487,12 @@ func _paso(e, dt: float):
 				estado(e, j.REC)
 		j.RUSH:
 			var antes := Vector2(e.x, e.z)
-			j.mover(e, sin(e.yaw) * t.lsp * k * dt, cos(e.yaw) * t.lsp * k * dt, t.r * 0.85, e.room, false)
-			var choca: bool = Vector2(e.x, e.z).distance_to(antes) < t.lsp * k * dt * 0.5
+			j.mover(e, sin(e.yaw) * t.get("lsp", 11.0) * k * dt, cos(e.yaw) * t.get("lsp", 11.0) * k * dt, t.r * 0.85, e.room, false)
+			var choca: bool = Vector2(e.x, e.z).distance_to(antes) < t.get("lsp", 11.0) * k * dt * 0.5
 			if not e.done and t.ai != "pounce" and d < e.r() + 0.75 and P.y < 1.5:
 				e.done = true
 				_herir(j._dano_enemigo(e) * 0.9, e)
-			if e.st_t > t.lt or (choca and e.st_t > 0.12):
+			if e.st_t > t.get("lt", 0.5) or (choca and e.st_t > 0.12):
 				estado(e, j.WIND if furia else j.REC)
 		j.CAST:
 			if t.ai == "heal":
@@ -555,7 +562,7 @@ func _perseguir(e, D_: Dictionary, dt: float, d: float, quiero: float, k: float,
 			j.mover(e, (-dz * sd - dx * 0.3) * t.sp * k * dt, (dx * sd - dz * 0.3) * t.sp * k * dt, t.r * 0.85, e.room, false)
 			return
 	var en_sala: bool = j._sala_de(P.x, P.z) == e.room
-	var spd: float = t.sp * k * (1 + minf(0.35, j.planta * 0.015)) * (1.0 if jefe else AGR_SP)
+	var spd: float = t.sp * k * (1 + minf(0.35, j.planta * 0.015)) * (JEFE_SP if jefe else AGR_SP)
 	var aire: bool = t.ai in ["ranged", "support", "pounce"]
 	var meta := Vector2(P.x, P.z)
 	var sl = D_.slot
@@ -615,6 +622,8 @@ func _perseguir(e, D_: Dictionary, dt: float, d: float, quiero: float, k: float,
 	_avanzar(e, D_, m, spd, dt, 5.0 if jefe else 8.0)
 	if e.cd > 0 or not en_sala or invisible():
 		return
+	if not jefe and _ataque_especial(e, D_, d, quiero):
+		return
 	if jefe:
 		if d < t.rng + 0.6 and randf() < 0.62:
 			estado(e, j.WIND)
@@ -639,6 +648,65 @@ func _perseguir(e, D_: Dictionary, dt: float, d: float, quiero: float, k: float,
 		e.rush = true
 		e.yaw = quiero
 		estado(e, j.WIND)
+
+# ataques que se anuncian en el suelo (se ven venir y se esquivan); cada enemigo espera varios segundos entre uno y otro
+func _ataque_especial(e, D_: Dictionary, d: float, quiero: float) -> bool:
+	var t = e.T
+	var ahora: float = j.tiempo
+	if not D_.has("esp"):
+		D_.esp = ahora + randf_range(1.5, 5.0)
+	if ahora < D_.esp:
+		return false
+	D_.esp = ahora + randf_range(4.0, 8.0) * (0.7 if e.elite > 0 else 1.0)
+	var dm: float = j._dano_enemigo(e)
+	if t.ai in ["melee", "slam"] and d < 3.2:
+		# pisotón: un círculo a su alrededor
+		if area(e.x, e.z, 3.0 * maxf(1.0, e.sc), 0.75, dm * 0.8):
+			estado(e, j.WIND)
+			return true
+	elif d > 4.0 and d < 11.0:
+		if t.ai == "melee" and randf() < 0.6:
+			# embestida
+			e.rush = true
+			e.yaw = quiero
+			estado(e, j.WIND)
+			return true
+		if t.ai in ["melee", "slam"] or e.elite > 0:
+			# grieta: una fila de golpes que avanza hacia ti
+			var dir := Vector2(sin(quiero), cos(quiero))
+			var hay := false
+			for k in range(1, 6):
+				var q := Vector2(e.x, e.z) + dir * (1.9 * k)
+				hay = area(q.x, q.y, 1.15, 0.55 + 0.13 * k, dm * 0.65) or hay
+			if hay:
+				e.yaw = quiero
+				estado(e, j.WIND)
+			return hay
+	if t.ai == "ranged" and d < 16.0:
+		# andanada en cruz alrededor de donde estás
+		var hay: bool = area(P.x, P.z, 1.2, 1.0, dm * 0.6)
+		for a in 4:
+			var q := Vector2(P.x, P.z) + Vector2.RIGHT.rotated(a * PI / 2) * 2.4
+			hay = area(q.x, q.y, 1.2, 1.15, dm * 0.5) or hay
+		if hay:
+			estado(e, j.WIND)
+		return hay
+	return false
+
+# cuando atacas de cerca a veces se apartan de lado; malheridos, algunos enloquecen
+func _reflejos(e, D_: Dictionary) -> float:
+	var ahora: float = j.tiempo
+	if e.st == j.MOVE and P.get("atk") != null and ahora >= D_.get("esq", 0.0) and Vector2(P.x - e.x, P.z - e.z).length() < 3.6:
+		D_.esq = ahora + 3.0
+		if randf() < 0.35:
+			e.kx += cos(e.yaw) * 10.0 * D_.sd
+			e.kz -= sin(e.yaw) * 10.0 * D_.sd
+	if not D_.has("loco") and e.hp < e.vida * 0.35:
+		D_.loco = randf() < 0.5
+		if D_.loco:
+			Snd.sfx("roar", Vector2(P.x - e.x, P.z - e.z).length())
+			j.efectos.anillo(e.x, e.z, 1.6, Color("ff3a20"), 0.4)
+	return 1.35 if D_.get("loco", false) else 1.0
 
 func _resolver(e, d: float, quiero: float):
 	var t = e.T
@@ -669,3 +737,34 @@ func _resolver(e, d: float, quiero: float):
 			j._proyectil("foe", desde + Vector3(sin(a), 0, cos(a)) * 0.7, Vector3(sin(a) * v, -0.4 / maxf(d, 0.5) * v, cos(a) * v), j._dano_enemigo(e), {"de": e, "k": t.get("pk", "orbe"), "color": Color({"flecha": "8fe04a", "alma": "a050ff"}.get(t.get("pk", "orbe"), "ff2248"))})
 		Snd.sfx("fire", d)
 	D_.lluvia = false
+
+# el ladrón no pelea: corre lejos del jugador más cercano, y de vez en cuando se para a resollar
+func _huir(e, dt: float, k: float):
+	var de := Vector2(P.x, P.z) if obj.is_empty() else Vector2(obj.x, obj.z)
+	if e.st != j.MOVE and (e.st != j.STAG or e.st_t > 0.25):
+		estado(e, j.MOVE)
+	if e.st != j.MOVE:
+		return
+	if fmod(e.st_t + e.ph, 6.0) > 4.9:   # respiro: es el momento de alcanzarle
+		k *= 0.3
+	var aqui := Vector2(e.x, e.z)
+	var lejos := (aqui - de).angle()
+	var mejor := lejos
+	var nota := -INF
+	for o in [0.0, 0.4, -0.4, 0.8, -0.8, 1.3, -1.3, 1.9, -1.9, 2.6, -2.6]:
+		var dir := Vector2.from_angle(lejos + o)
+		var libre := 0.0
+		for paso_ in [1.0, 2.0, 3.5, 5.0]:
+			var q: Vector2 = aqui + dir * paso_
+			if not j._libre(q.x, q.y, 0.45, -1, false) or F.lava_at(q.x, q.y):
+				break
+			libre = paso_
+		var v: float = libre * 2.0 - absf(o) * 1.6 - absf(angle_difference(dir.angle(), e.get_meta("rumbo", lejos))) * 0.8
+		if v > nota:
+			nota = v
+			mejor = lejos + o
+	e.set_meta("rumbo", mejor)
+	var d := Vector2.from_angle(mejor)
+	var sp: float = e.T.sp * k * (0.55 if aqui.distance_to(de) > 24.0 else 1.0)
+	j.mover(e, d.x * sp * dt, d.y * sp * dt, 0.4, -1, false)
+	e.yaw = atan2(d.x, d.y)

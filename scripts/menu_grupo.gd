@@ -145,6 +145,9 @@ func dibujar():
 		h.txt("Nadie conectado todavía" if n == 0 else "Conectados: " + ", ".join(red.pares.values().map(func(q): return str(q.get("n", "alguien")))), x, y + 6, 17, Color("8dffb0") if n else APAGADO)
 		y += 24
 		h.boton(Rect2(x, y + 6, 220, 52), "Elegir personaje", func(): h.pantalla = "elegir", 1, 21)
+		var guardada = j.meta.leer_partida(j.meta.ruta_grupo())
+		if guardada != null:
+			h.boton(Rect2(x + 236, y + 6, 340, 52), "Continuar partida · planta %d" % guardada.planta, func(): j.meta.continuar(j.meta.ruta_grupo()), 1, 19)
 		y += 80
 	else:
 		var host = red.pares.get("host", {})

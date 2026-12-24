@@ -76,7 +76,7 @@ func fx(n: String, x: float, y: float, z: float, o: Dictionary = {}):
 		var g: float = o.get("glow", 1.6)
 		c = Color(c.r * g, c.g * g, c.b * g)
 	var q = {
-		"k": k, "x": x, "y": y, "z": z, "t": 0.0, "life": float(o.get("life", 0.5)), "s": float(o.get("s", 1.0)),
+		"k": k, "x": x, "y": y + Gen.alto(x, z), "z": z, "t": 0.0, "life": float(o.get("life", 0.5)), "s": float(o.get("s", 1.0)),
 		"s1": float(o.get("s1", o.get("s", 1.0))), "c": c, "a": float(o.get("a", 1.0)), "rot": float(o.get("rot", randf() * TAU)),
 		"vr": float(o.get("vr", 0.0)), "vx": float(o.get("vx", 0.0)), "vy": float(o.get("vy", 0.0)), "vz": float(o.get("vz", 0.0)),
 		"g": float(o.get("g", 0.0)), "flat": o.get("flat", false), "add": suma, "sx": float(o.get("sx", 1.0)), "follow": o.get("follow"),

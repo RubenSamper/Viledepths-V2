@@ -6,6 +6,22 @@ const PITCH = 12
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 const DIAG = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
 
+# colinas del modo Horda: la lógica sigue siendo plana («altura sobre el suelo») y solo
+# cambia dónde se dibuja cada cosa y por dónde vuelan los disparos
+static var colinas := []
+
+static func alto(x: float, z: float) -> float:
+	var h := 0.0
+	for c in colinas:
+		var d := Vector2(x - c.x, z - c.z).length()
+		if d < c.rb:
+			var t := clampf((c.rb - d) / (c.rb - c.rt), 0.0, 1.0)
+			h = maxf(h, c.h * t * t * (3.0 - 2.0 * t))
+	return h
+
+static func sube(p: Vector3) -> Vector3:
+	return Vector3(p.x, p.y + alto(p.x, p.z), p.z)
+
 var W := 0
 var H := 0
 var grid := PackedInt32Array()
@@ -17,6 +33,7 @@ var props := []
 var torches := []
 var traps := []
 var pits := {}
+var lava := {}     # casillas de lava (modo Horda): se pisan, pero queman
 var start := {}
 var exit := 0
 var biome := 0
@@ -33,12 +50,16 @@ func cell_at(x: float, z: float) -> int:
 func pit_at(x: float, z: float) -> bool:
 	return pits.has(int(floor(z / T)) * W + int(floor(x / T)))
 
+func lava_at(x: float, z: float) -> bool:
+	return lava.has(int(floor(z / T)) * W + int(floor(x / T)))
+
 static func biome_of(f: int) -> int:
 	if f <= 9:
 		return int(D.J.BSEQ[f - 1])
 	return (f * 5 + int(f / 4.0)) % D.BIOMES.size()
 
 static func generar(seed_: int, f: int) -> Gen:
+	colinas = []
 	var g = Gen.new()
 	g._gen(seed_, f)
 	return g

@@ -136,28 +136,61 @@ func dificultad_max() -> int:
 func hay_partida() -> bool:
 	return FileAccess.file_exists(partida)
 
+# en grupo cada uno guarda su personaje: el anfitrión en una ranura y el invitado en otra
+func ruta_grupo() -> String:
+	return partida.get_basename() + "_grupo.dat"
+
+func ruta_invitado() -> String:
+	return partida.get_basename() + "_invitado.dat"
+
+func leer_partida(ruta: String):
+	var f = FileAccess.open(ruta, FileAccess.READ) if FileAccess.file_exists(ruta) else null
+	var r = f.get_var() if f != null else null
+	return r if r is Dictionary and r.has("p") else null
+
 func guardar():
-	if not guardar_disco or j.P.is_empty() or j.vidas <= 0 or j.coop.activo():   # en grupo no pisa tu partida en solitario
+	if not guardar_disco or j.P.is_empty() or j.vidas <= 0:
 		return
 	var p := {}
 	for k in GUARDAR:
 		if j.P.has(k):
 			p[k] = j.P[k]
 	p.abiertos = j.P.abiertos
-	var f = FileAccess.open(partida, FileAccess.WRITE)
+	var ruta := partida
+	if j.coop.activo():
+		ruta = ruta_invitado() if j.coop.invitado() else ruta_grupo()
+	var f = FileAccess.open(ruta, FileAccess.WRITE)
 	if f != null:
 		f.store_var({"v": 1, "dif": j.dif, "semilla": j.semilla, "planta": j.planta, "vidas": j.vidas, "limpias": j.limpias, "hz": 0 if j.horda.h == null else j.horda.h.w, "p": p})
+
+# el invitado que vuelve a la misma partida recupera su personaje
+func unirse_con_guardado(cls: int, semilla: int):
+	var r = leer_partida(ruta_invitado())
+	if r != null and int(r.semilla) != semilla:
+		r = null
+	j.nueva_partida(int(r.p.cls) if r != null else cls, semilla)
+	if r != null:
+		_poner_personaje(r)
+		j.botin.nueva_planta()
+		guardar()
+		j.msg("Partida recuperada")
+
+func _poner_personaje(r: Dictionary):
+	for k in r.p:
+		if k != "abiertos":
+			j.P[k] = r.p[k]
+	j._recalc()
+	if j.P.hp <= 0:
+		j.P.hp = j.S.hp * 0.5
+	j._montar_arma()
 
 func borrar_partida():
 	if guardar_disco and hay_partida():
 		DirAccess.remove_absolute(partida)
 
-func continuar() -> bool:
-	if not hay_partida():
-		return false
-	var f = FileAccess.open(partida, FileAccess.READ)
-	var r = f.get_var() if f != null else null
-	if not (r is Dictionary) or not r.has("p"):
+func continuar(ruta := "") -> bool:
+	var r = leer_partida(partida if ruta == "" else ruta)
+	if r == null:
 		return false
 	j.dif = r.dif
 	j.modo_horda = r.get("hz", 0) > 0
@@ -179,6 +212,8 @@ func continuar() -> bool:
 			j._abrir_pozo(j.F.rooms[s])
 	j._montar_arma()
 	guardar()
+	if j.horda.h != null:
+		j.cine.entrada()
 	j.msg("Partida recuperada")
 	return true
 
@@ -192,6 +227,10 @@ func fin_derrota() -> int:
 	d.best = maxi(int(d.best), j.planta)
 	if not j.coop.activo():
 		borrar_partida()
+	elif guardar_disco:
+		var ruta: String = ruta_invitado() if j.coop.invitado() else ruta_grupo()
+		if FileAccess.file_exists(ruta):
+			DirAccess.remove_absolute(ruta)
 	escribir()
 	return b
 

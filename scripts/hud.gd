@@ -81,6 +81,7 @@ func _cargar(n: String) -> Font:
 func texto(t: String, y: float, tam := 22, c := Color("e8dcc0"), f: Font = null):
 	if f == null:
 		f = fuente
+	t = D.t(t)
 	draw_string_outline(f, Vector2(0, y), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, tam, 5, Color(0, 0, 0, 0.8))
 	draw_string(f, Vector2(0, y), t, HORIZONTAL_ALIGNMENT_CENTER, size.x, tam, c)
 
@@ -88,12 +89,18 @@ func texto(t: String, y: float, tam := 22, c := Color("e8dcc0"), f: Font = null)
 func txt(t, x: float, y: float, tam := 16, c := WAX, f: Font = null, al := 0):
 	if f == null:
 		f = fuente
-	var cad := str(t)
-	var p = Vector2(x - ancho_de(cad, tam, f) * al / 2.0, y)
+	_pintar(D.t(str(t)), x, y, tam, c, f, al)
+
+# texto ya traducido
+func _pintar(cad: String, x: float, y: float, tam: int, c: Color, f: Font, al: int):
+	var p = Vector2(x - _ancho(cad, tam, f) * al / 2.0, y)
 	draw_string(f, p + Vector2(1.5, 1.5), cad, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, Color(0, 0, 0, 0.85 * c.a))
 	draw_string(f, p, cad, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, c)
 
 func ancho_de(t: String, tam: int, f: Font = null) -> float:
+	return _ancho(D.t(t), tam, f)
+
+func _ancho(t: String, tam: int, f: Font = null) -> float:
 	return (f if f else fuente).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
 
 # párrafo con saltos de línea; devuelve su alto
@@ -101,18 +108,18 @@ func parrafo(t: String, x: float, y: float, ancho: float, tam := 16, c := DIM, i
 	if f == null:
 		f = fuente
 	var lineas := []
-	for bloque in t.split("\n"):
+	for bloque in D.t(t).split("\n"):
 		var linea := ""
 		for p in bloque.split(" "):
 			var prueba: String = p if linea == "" else linea + " " + p
-			if linea != "" and ancho_de(prueba, tam, f) > ancho:
+			if linea != "" and _ancho(prueba, tam, f) > ancho:
 				lineas.append(linea)
 				linea = p
 			else:
 				linea = prueba
 		lineas.append(linea)
 	for i in lineas.size():
-		txt(lineas[i], x + ancho * al / 2.0, y + i * tam * interlinea, tam, c, f, al)
+		_pintar(lineas[i], x + ancho * al / 2.0, y + i * tam * interlinea, tam, c, f, al)
 	return lineas.size() * tam * interlinea
 
 func ico(k: String, centro: Vector2, tam: float, c: Color):
@@ -564,7 +571,7 @@ func _entrar_en_partida(j):
 		return
 	j.dif = int(w.d)
 	j.modo_horda = w.hz is Array
-	j.nueva_partida(clase, int(w.r))
+	j.meta.unirse_con_guardado(clase, int(w.r))
 	j.coop.unirse_al_mundo()
 	var f := int(w.f)
 	var niveles: Array = j.coop.red.pares.values().filter(func(q): return q.has("p")).map(func(q): return int(q.lv))
@@ -743,7 +750,7 @@ func _cartas(j):
 	if not info.is_empty():
 		var q = Rect2(r.position.x + 40, y0, bw - 80, info_alto - 10)
 		caja(q, Color(0, 0, 0, 0.3), Color(info.c, 0.45))
-		ico(info.i, Vector2(q.position.x + 36, q.get_center().y), 44, info.c)
+		ico(info.i, Vector2(q.position.x + 36, q.get_center().y), 60, info.c)
 		txt(info.t, q.position.x + 74, q.position.y + 22, 19, info.c, titulo)
 		parrafo(info.d, q.position.x + 74, q.position.y + 42, q.size.x - 90, 15, Color("c2b393"), 1.3)
 		y0 += info_alto
@@ -770,9 +777,16 @@ func _cartas(j):
 		var chip: String = o.get("v", "")
 		var fondo = c.end.y - (28 if chip != "" else 4)
 		var ty = c.position.y + 24
-		if icono != "" and alto >= 125:
-			ico(icono, Vector2(c.get_center().x, c.position.y + 34), 42, Color(borde, a * 0.85))
-			ty = c.position.y + 74
+		icono = {"filo": "tajo", "desangrar": "w_hoz"}.get(icono, icono)
+		if icono != "" and alto >= 150:
+			# imagen grande en su medallón
+			var centro := Vector2(c.get_center().x, c.position.y + 46)
+			draw_circle(centro, 36, Color(0, 0, 0, 0.35 * a))
+			draw_arc(centro, 36, 0, TAU, 48, Color(borde, 0.55 * a), 1.5, true)
+			ico(icono, centro, 54, Color(borde, a * 0.95))
+			ty = c.position.y + 100
+		elif icono != "":
+			ico(icono, Vector2(c.end.x - 20, c.position.y + 20), 28, Color(borde, a * 0.85))
 		var tam = 19 if cw > 250 else 16
 		var th = parrafo(o.n, c.position.x + 24, ty, c.size.x - 48, tam, Color(borde, a), 1.1, titulo, 1)
 		var resto = fondo - (ty + th)
@@ -796,6 +810,36 @@ func _cartas(j):
 		txt(b[1], q.position.x + kx + 22, q.position.y + 24, 17, Color("d0bf96") if b[3] else Color("7d735c"))
 		by += 46
 
+# habilidad del Cazador: la pantalla se oscurece mientras está en las sombras
+var sombra_k := 0.0
+func _sombras(j, dt: float):
+	var P = j.P
+	sombra_k = move_toward(sombra_k, 1.0 if P.sombra > 0 and not P.down else 0.0, dt * 3.5)
+	if sombra_k <= 0:
+		return
+	var negro := Color(0.0, 0.015, 0.012)
+	draw_rect(Rect2(0, 0, W, H), Color(negro, 0.42 * sombra_k))
+	# bordes casi negros que laten
+	var late := 1.0 + 0.06 * sin(j.tiempo * 4.0)
+	var fuerte := Color(negro, 0.88 * sombra_k)
+	var nada := Color(negro, 0.0)
+	var bx: float = W * 0.32 * late
+	var by: float = H * 0.36 * late
+	_banda([Vector2(0, 0), Vector2(bx, 0), Vector2(bx, H), Vector2(0, H)], [fuerte, nada, nada, fuerte])
+	_banda([Vector2(W - bx, 0), Vector2(W, 0), Vector2(W, H), Vector2(W - bx, H)], [nada, fuerte, fuerte, nada])
+	_banda([Vector2(0, 0), Vector2(W, 0), Vector2(W, by), Vector2(0, by)], [fuerte, fuerte, nada, nada])
+	_banda([Vector2(0, H - by), Vector2(W, H - by), Vector2(W, H), Vector2(0, H)], [nada, nada, fuerte, fuerte])
+	# al activarla, la capa se cierra sobre los ojos y se vuelve a abrir
+	if P.sombraA > 0:
+		var c: float = sin(PI * (1.0 - P.sombraA / j.SOMBRA_ANIM))
+		var alto: float = H * 0.5 * pow(maxf(c, 0.0), 2.0)
+		if alto > 1:
+			draw_rect(Rect2(0, 0, W, alto), Color(negro, 0.96))
+			draw_rect(Rect2(0, H - alto, W, alto), Color(negro, 0.96))
+
+func _banda(p: Array, c: Array):
+	draw_polygon(PackedVector2Array(p), PackedColorArray(c))
+
 # tecla pequeña dibujada; devuelve su ancho
 func tecla_chica(x: float, y: float, t: String, a := 1.0) -> float:
 	var w = maxf(20.0, ancho_de(t, 14, negrita) + 10)
@@ -808,6 +852,9 @@ func _juego(j):
 	var P = j.P
 	var S = j.S
 	var dt = get_process_delta_time()
+	_sombras(j, dt)
+	_llamas_encima(j)
+	_cuenta_ladron(j)
 	_enemigos(j)
 	if j.modo == "play" and not P.down:
 		_mira(P)
@@ -911,7 +958,7 @@ func _enemigos(j):
 		var dist = Vector2(e.x - j.P.x, e.z - j.P.z).length()
 		if not (e.hp < e.vida or e.elite or dist < 9) or dist > 30:
 			continue
-		var p = Vector3(e.x, e.m.alto * e.sc + 0.25, e.z)
+		var p = Gen.sube(Vector3(e.x, e.m.alto * e.sc + 0.25, e.z))
 		if j.cam.is_position_behind(p):
 			continue
 		var q = j.cam.unproject_position(p) / s
@@ -924,7 +971,7 @@ func _enemigos(j):
 		if elite:
 			txt(e.T.n, q.x, q.y - 6, 14, Color("ecc8f8"), null, 1)
 	for fl in j.flotantes:
-		var p = fl.pos + Vector3.UP * fl.t * 1.2
+		var p = Gen.sube(fl.pos) + Vector3.UP * fl.t * 1.2
 		if not j.cam.is_position_behind(p):
 			var q = j.cam.unproject_position(p) / s
 			txt(fl.s, q.x, q.y, int(21 * (1 + maxf(0.0, 0.12 - fl.t) * 4)), Color(Color(fl.c), clampf((1.0 - fl.t) * 2, 0, 1)), negrita, 1)
@@ -1141,3 +1188,39 @@ func _minimapa(j):
 		var u = Vector2.UP.rotated(k * PI / 2)
 		var v = u.orthogonal()
 		draw_colored_polygon(PackedVector2Array([m + u * (mr + 8), m + u * (mr - 1) + v * 4, m + u * (mr - 1) - v * 4]), BRASS)
+
+# envuelto en llamas: lenguas de fuego por los bordes de la pantalla
+func _llamas_encima(j):
+	var a := clampf(float(j.P.get("ardiendo", 0.0)) / 1.2, 0.0, 1.0)
+	if a <= 0.0 or j.P.down:
+		return
+	draw_rect(Rect2(0, 0, W, H), Color(1.0, 0.35, 0.02, 0.08 * a))
+	var t: float = j.tiempo_ui
+	for i in 36:
+		var x := W * (i + 0.5) / 36.0
+		var lados: float = 1.0 + pow(absf(x / W - 0.5) * 2.0, 2.0) * 1.8    # más altas en las esquinas
+		var alto := (60.0 + 45.0 * sin(t * 9.0 + i * 1.7) + 30.0 * sin(t * 15.0 + i * 0.9)) * lados * a
+		for capa_ in [[1.0, Color(0.95, 0.22, 0.02, 0.42 * a)], [0.6, Color(1.0, 0.55, 0.05, 0.45 * a)], [0.3, Color(1.0, 0.86, 0.3, 0.5 * a)]]:
+			var h: float = maxf(8.0, alto * capa_[0])
+			var ancho: float = W / 36.0 * (0.4 + capa_[0] * 0.6)
+			draw_colored_polygon(PackedVector2Array([Vector2(x - ancho, H), Vector2(x + sin(t * 7.0 + i) * ancho * 0.6, H - h), Vector2(x + ancho, H)]), capa_[1])
+
+# cuenta atrás del ladrón y una flecha hacia donde está
+func _cuenta_ladron(j):
+	if j.horda.h == null:
+		return
+	var e = j.horda.ladron()
+	if e == null:
+		return
+	var queda: float = maxf(0.0, j.horda.h.lad)
+	var rojo := queda < 8.0 and sin(j.tiempo_ui * 10) > 0
+	var c := Color("ff6a40") if rojo else Color("ffd24a")
+	var r := Rect2(W / 2 - 170, 96, 340, 46)
+	draw_rect(r, Color(0, 0, 0, 0.55))
+	draw_rect(Rect2(r.position.x, r.end.y - 6, r.size.x * clampf(queda / 30.0, 0, 1), 6), c)
+	txt("Ladrón de ceniza · %d s" % ceili(queda), W / 2 - 108, r.position.y + 26, 18, c, titulo)
+	var P = j.P
+	var a := angle_difference(P.yaw + PI, atan2(e.x - P.x, e.z - P.z))   # 0 = delante; positivo = a la izquierda
+	var centro := Vector2(W / 2 - 140, r.position.y + 21)
+	var dir := Vector2(-sin(a), -cos(a))
+	draw_colored_polygon(PackedVector2Array([centro + dir * 14, centro + dir.rotated(2.4) * 11, centro + dir.rotated(-2.4) * 11]), c)

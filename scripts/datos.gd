@@ -12,6 +12,13 @@ var META = {}
 func _enter_tree():
 	J = cargar("juego")
 	ET = J.ET
+	# modo Horda: el ladrón que huye con el botín (no sale en las plantas normales)
+	for t in ET:
+		if t.k == "guerrero":
+			var l: Dictionary = t.duplicate(true)
+			l.merge({"k": "ladron", "n": "Ladrón de ceniza", "hp": 420, "sp": 7.3, "ai": "huye", "huye": 1, "md": t.get("md", t.k), "min": 9999, "cost": 9.0, "xp": 60}, true)
+			ET.append(l)
+			break
 	WP = J.WP
 	# Escarcha: en vez de carámbanos, un aliento de hielo continuo que ralentiza (pedido del usuario;
 	# mismo daño y maná por segundo que el original)
@@ -33,3 +40,9 @@ func cargar(n):
 static func col(v, a := 1.0) -> Color:
 	var i = int(v)
 	return Color(((i >> 16) & 255) / 255.0, ((i >> 8) & 255) / 255.0, (i & 255) / 255.0, a)
+
+# ---------- idioma
+var lengua = load("res://scripts/idioma.gd").new()
+
+func t(s: String) -> String:
+	return lengua.t(s)
