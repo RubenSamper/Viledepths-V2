@@ -317,6 +317,9 @@ func _suceso(de: String, tipo: String, a: Array):
 	var p = red.pares.get(de, {})
 	var misma: bool = int(p.get("fl", -1)) == j.planta
 	match tipo:
+		"ul":
+			if misma and j.modo != "menu" and not a.is_empty():
+				j.ultis.remoto(de, a)
 		"h":
 			if red.anfitrion and misma:
 				j.golpe_remoto(int(a[0]), a[1], a[2], a[3], int(a[4]))

@@ -7,7 +7,7 @@ var nombre := ""                      # se pide una vez y no cambia
 var partida := "user://partida.dat"
 const PLANTA_FINAL := 9
 # claves del personaje que se guardan con la partida
-const GUARDAR := ["cls", "lv", "xp", "boons", "w", "cur", "hp", "st", "mp", "flasks", "kills", "lvQ", "alma", "ash", "eq", "altar", "cirio", "tienda_planta", "comprado", "hpCut", "golpes", "eco_vigilia", "pacto", "ev_planta", "comprado_ev", "cofres", "caidas", "t"]
+const GUARDAR := ["cls", "lv", "xp", "boons", "w", "cur", "hp", "st", "mp", "flasks", "kills", "lvQ", "alma", "ash", "eq", "altar", "cirio", "tienda_planta", "comprado", "hpCut", "golpes", "eco_vigilia", "pacto", "ev_planta", "comprado_ev", "cofres", "caidas", "t", "ulti", "ulv", "uown", "elem", "elems"]
 const LOGROS := [
 	["sangre", "Progreso", "Primera sangre", "Mata a tu primer enemigo.", 5],
 	["carnicero", "Progreso", "Carnicero", "Mata a 100 enemigos en una partida.", 15],

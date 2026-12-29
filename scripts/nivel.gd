@@ -1111,21 +1111,7 @@ void fragment(){
 
 # ---------- cielo y montañas (skyMesh y buildLand)
 func _cielo():
-	var m = shader("""shader_type spatial;
-render_mode unshaded,cull_front,fog_disabled,depth_draw_never;
-uniform vec3 a;uniform vec3 b;
-varying vec3 d;
-float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
-void vertex(){d=VERTEX;}
-void fragment(){
-	vec3 v=normalize(d);float y=max(v.y,0.);vec3 c=mix(b*1.35+a*.35,a,smoothstep(0.,.42,y));
-	vec2 p=v.xz/(y+.22)*1.6+TIME*.012;float k=n(p)*.5+n(p*2.1)*.3+n(p*4.3)*.2;k=smoothstep(.42,.8,k);
-	vec3 mo=normalize(vec3(.5,.52,-.6));float g=dot(v,mo);float disc=smoothstep(.9978,.9983,g);float cr=n(v.xy*26.)*.35;
-	vec2 sp=v.xz/(y+.2)*62.,s=floor(sp);float st=step(.993,h(s))*smoothstep(0.,.25,y)*smoothstep(.34,.05,length(fract(sp)-.5))*(.5+.5*h(s+3.))*(.75+.25*sin(TIME*2.+h(s)*40.));
-	c+=vec3(.9,.95,1.)*(disc*(1.5-cr)+pow(max(g,0.),90.)*.2+st*.7)*(1.-k*.8);c=mix(c,a*1.5+b*.4,k*.5*smoothstep(0.,.25,y));
-	ALBEDO=c*.62;
-}""")
+	var m = shader(preload("res://scripts/cielo.gd").SOMBREADOR)
 	var a = D.col(B.sky).srgb_to_linear()
 	var b = D.col(B.fog).srgb_to_linear()
 	m.set_shader_parameter("a", Vector3(a.r, a.g, a.b))

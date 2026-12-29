@@ -598,6 +598,8 @@ func usable() -> Dictionary:
 	var r = j.F.rooms[id]
 	for c in r.cols:
 		var d = Vector2(c.x - P.x, c.z - P.z).length()
+		if c.t == "relicario" and d < 2.4:
+			return {"t": "Abrir el Relicario", "f": j.relicario.abrir}
 		if c.t == "altar" and d < 3.2 and (j.horda.h == null or j.horda.h.s != 1):
 			return {"t": "Rezar en el altar", "f": usar_altar}
 		if c.t == "shop" and d < 2.8:

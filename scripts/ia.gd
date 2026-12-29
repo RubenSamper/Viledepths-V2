@@ -1,8 +1,8 @@
 extends RefCounted
 # IA de enemigos y jefes (game.js ai(), ia.js, caos.js, fases.js)
-const AGR_CD := 0.42     # descanso entre ataques (menos = atacan más seguido)
-const AGR_SP := 1.24     # velocidad al perseguir
-const AGR_ATA := 6       # cuántos te atacan a la vez
+const AGR_CD := 0.34     # descanso entre ataques (menos = atacan más seguido)
+const AGR_SP := 1.32     # velocidad al perseguir
+const AGR_ATA := 8       # cuántos te atacan a la vez
 const JEFE_CD := 0.8
 const JEFE_SP := 1.1
 const HEAL_T := 1.1
@@ -696,6 +696,7 @@ func _ataque_especial(e, D_: Dictionary, d: float, quiero: float) -> bool:
 # cuando atacas de cerca a veces se apartan de lado; malheridos, algunos enloquecen
 func _reflejos(e, D_: Dictionary) -> float:
 	var ahora: float = j.tiempo
+	_embestida(e, D_, ahora)
 	if e.st == j.MOVE and P.get("atk") != null and ahora >= D_.get("esq", 0.0) and Vector2(P.x - e.x, P.z - e.z).length() < 3.6:
 		D_.esq = ahora + 3.0
 		if randf() < 0.35:
@@ -707,6 +708,29 @@ func _reflejos(e, D_: Dictionary) -> float:
 			Snd.sfx("roar", Vector2(P.x - e.x, P.z - e.z).length())
 			j.efectos.anillo(e.x, e.z, 1.6, Color("ff3a20"), 0.4)
 	return 1.35 if D_.get("loco", false) else 1.0
+
+# los de cuerpo a cuerpo se lanzan para cerrar distancia; el resto cambia de lado de golpe.
+# Con precipicios no lo hacen, para que no se maten solos
+func _embestida(e, D_: Dictionary, ahora: float):
+	if e.st != j.MOVE or not F.pits.is_empty():
+		return
+	if not D_.has("emb"):
+		D_.emb = ahora + randf_range(1.0, 3.0)
+	if ahora < D_.emb:
+		return
+	D_.emb = ahora + randf_range(1.8, 4.0)
+	var v := Vector2(P.x - e.x, P.z - e.z)
+	var d := v.length()
+	if d > 14 or d < 0.1:
+		return
+	v /= d
+	if e.T.ai == "melee" and d > 3 and d < 6.5:
+		e.kx += v.x * 14
+		e.kz += v.y * 14
+	else:
+		var s := -9.0 if randf() < 0.5 else 9.0
+		e.kx += -v.y * s
+		e.kz += v.x * s
 
 func _resolver(e, d: float, quiero: float):
 	var t = e.T

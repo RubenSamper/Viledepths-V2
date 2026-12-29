@@ -852,7 +852,7 @@ func _oleada():
 	j._medir_escala()
 	h.s = 1
 	h.boss = JEFES.has(h.w)
-	h.left = roundi((6 + h.w * 3.3) * j.escala.cantidad * D.DIFS[j.dif].b * (0.3 if h.boss else 1.0) * 1.8)
+	h.left = roundi((6 + h.w * 3.3) * j.escala.cantidad * D.DIFS[j.dif].b * (0.3 if h.boss else 1.0) * 2.5)
 	h.sp = 1.0
 	if h.boss:
 		_sacar(j.ia._tipo(JEFES[h.w]), 0)
@@ -887,7 +887,7 @@ func tick(dt: float):
 					e.burn = maxf(e.burn, 1.5)
 			var n = j.enemigos.values().filter(func(e): return not e.T.has("huye")).size()
 			h.sp -= dt
-			var tope = mini(70, roundi(minf(30, 7 + h.w * 1.3) * 1.8))
+			var tope = mini(85, roundi(minf(30, 7 + h.w * 1.3) * 2.3))
 			if h.left > 0 and h.sp <= 0 and n < tope:
 				h.sp = maxf(0.2, 0.7 - h.w * 0.025)
 				var disp = range(D.ET.size()).filter(func(i): return not D.ET[i].has("boss") and D.ET[i].get("min", 1) <= j.planta)

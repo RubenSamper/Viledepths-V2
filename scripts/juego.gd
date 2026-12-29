@@ -1,5 +1,8 @@
 extends Node3D
 const Armas = preload("res://scripts/armas.gd")
+const Ultis = preload("res://scripts/ultis.gd")
+const Relicario = preload("res://scripts/relicario.gd")
+const Cielo = preload("res://scripts/cielo.gd")
 const Efectos = preload("res://scripts/efectos.gd")
 const Trampas = preload("res://scripts/trampas.gd")
 const Ambiente = preload("res://scripts/ambiente.gd")
@@ -142,6 +145,12 @@ func _ready():
 	hud.set_anchors_preset(Control.PRESET_FULL_RECT)
 	capa.add_child(hud)
 	add_child(load("res://scripts/actualizador.gd").new(self))
+	ultis = Ultis.new(self)
+	add_child(ultis)
+	relicario = Relicario.new(self)
+
+var ultis
+var relicario
 
 func msg(t: String):
 	aviso = t
@@ -153,7 +162,8 @@ func nueva_partida(cls: int, semilla_ := -1):
 	P = {"cls": cls, "lv": 1, "xp": 0.0, "boons": {}, "w": [], "cur": 0, "hp": 0.0, "st": 0.0, "mp": 0.0, "flasks": 3, "kills": 0, "lvQ": 0, "alma": 0,
 		"x": 0.0, "y": 0.0, "z": 0.0, "vy": 0.0, "yaw": 0.0, "pitch": 0.0, "vx": 0.0, "vz": 0.0, "cd": 0.0, "dash": 0.0, "dashCd": 0.0, "dashU": 0, "inv": 0.0, "block": 0.0, "down": false, "atk": null, "an": 0, "stDelay": 0.0, "swap": 0.0, "dx": 0.0, "dz": 0.0, "combo": 0, "comboT": 0.0, "emb": 0.0, "ab": 0.0, "furia": 0.0, "sombra": 0.0, "sombraA": 0.0, "ardiendo": 0.0, "lava_t": 0.0, "guard": 0.0, "safe": null,
 		"altCd": 0.0, "spin": 0.0, "spinS": null, "leapT": 0.0, "leap": null, "chg": null, "mcar": null, "tor": null, "roca": null, "coraza": 0.0, "slamT": 0.0, "gancho": null, "carga": null, "cargaH": false, "prot": 0.0, "protK": 0.55, "rage": 0, "rageT": 0.0,
-		"ash": 0, "eq": [null, null, null, null, null, null, null, null, null], "abiertos": {}, "altar": -1, "cirio": false, "tienda_planta": -1, "comprado": {}, "hpCut": 0, "golpes": 0, "matados": 0, "eco_vigilia": -1, "pacto": 0, "ev_planta": -1, "comprado_ev": 0, "cofres": 0, "caidas": 0, "t": 0.0}
+		"ash": 0, "eq": [null, null, null, null, null, null, null, null, null], "abiertos": {}, "altar": -1, "cirio": false, "tienda_planta": -1, "comprado": {}, "hpCut": 0, "golpes": 0, "matados": 0, "eco_vigilia": -1, "pacto": 0, "ev_planta": -1, "comprado_ev": 0, "cofres": 0, "caidas": 0, "t": 0.0,
+		"ulti": -1, "ulv": [0, 0, 0], "uown": [false, false, false], "elem": 0, "elems": [true, false, false, false]}
 	for b in C.w:
 		P.w.append({"b": b, "r": 0, "lvl": 1, "a": []})
 	_recalc()
@@ -259,6 +269,7 @@ func _recalc():
 	P.mp = minf(P.mp, S.mp)
 
 func _cargar_planta(f: int):
+	ultis.limpiar()   # antes de cambiar de mapa: algunas dejan cosas en la sala
 	cine.fin()
 	cine.pedido = []
 	_salir_sala()
@@ -312,6 +323,7 @@ func _cargar_planta(f: int):
 	Snd.ambiente(F.biome)
 	trampas.construir(F)
 	_a_la_entrada()
+	relicario.colocar(nivel)
 	P.abiertos = {}
 	punto = {}
 	botin.nueva_planta()
@@ -854,6 +866,8 @@ func _process(dt):
 			if enemigos.has(e.id):
 				ia.paso(e, dt)
 	_tick_modelos(dt)
+	ultis.tick(dt)
+	Cielo.tick(self)
 	_tick_proys(dt)
 	_tick_zonas()
 	for i in range(flotantes.size() - 1, -1, -1):
@@ -1327,6 +1341,8 @@ func _herir(d: float, src, puro := false) -> bool:
 				d *= 0.6
 				P.block = 0.0
 	P.hp -= d
+	if ultis.inmortal():   # Última sangre
+		P.hp = maxf(P.hp, 1.0)
 	P.inv = 0.25
 	rojo = minf(1, rojo + 0.35 + d / S.hp)
 	sacudida = maxf(sacudida, 0.3 + d / S.hp)
@@ -1564,6 +1580,8 @@ func _alrededor(rad: float, fn: Callable) -> int:
 	return n
 
 func _habilidad():
+	if ultis.pulsar():
+		return
 	if P.ab > 0:
 		return
 	var nivel_arma = 1 + 0.11 * (maxi(P.w[0].lvl, P.w[1].lvl) - 1)
@@ -1896,7 +1914,7 @@ func _dm_mul(l: int) -> float:
 # Cuánto aprietan los enemigos en esta planta. Se calcula al entrar en ella, a partir de los jugadores
 # (cuántos, su arma, dones, equipo y vida; el nivel ya cuenta en _amenaza) y la dificultad multiplica.
 var escala := {"vida": 1.0, "dano": 1.0, "cantidad": 1.0}
-const HORDA_SALA := 2.2   # multiplica los enemigos de cada sala
+const HORDA_SALA := 3.0   # multiplica los enemigos de cada sala
 const DANO_EXTRA := 1.15
 
 func _n_jugadores() -> int:
@@ -1982,7 +2000,7 @@ func _oleadas_de(r: Dictionary) -> Array:
 			if D.ET[i].k == k:
 				return [[[i, 0]]]
 	var b = (6.4 + f * 1.05 + (2.5 if r.kind == "exit" else 0.0)) * (1.5 if F.mut != null and F.mut.id == "horda" else 1.0) * D.DIFS[dif].b * escala.cantidad * HORDA_SALA
-	b = minf(b, 110)
+	b = minf(b, 150)
 	var av = range(D.ET.size()).filter(func(i): return not D.ET[i].has("boss") and D.ET[i].get("min", 99) <= f)
 	var todos = []
 	var cnt = {"far": 0, "sup": 0, "bomb": 0}
@@ -2006,7 +2024,7 @@ func _oleadas_de(r: Dictionary) -> Array:
 	mezcla = mezcla.slice(0, 4)
 	if not mezcla.any(func(i): return not lejos.call(D.ET[i]) and D.ET[i].cost <= 1):
 		mezcla.append(av[0])
-	while b > 0.6 and todos.size() < 70:
+	while b > 0.6 and todos.size() < 100:
 		var o = mezcla.filter(func(i):
 			var t = D.ET[i]
 			return t.cost <= b + 0.3 and not (lejos.call(t) and cnt.far >= 2 + f / 3.0) and not (t.ai in ["support", "heal"] and cnt.sup > 0) and not (t.ai == "bomb" and cnt.bomb >= 2 + f / 4.0))
@@ -2023,7 +2041,7 @@ func _oleadas_de(r: Dictionary) -> Array:
 		if t.ai == "bomb":
 			cnt.bomb += 1
 	var w = []
-	var size = clampi(9 + f, 10, 22)   # cuántos salen a la vez
+	var size = clampi(11 + f, 12, 26)   # cuántos salen a la vez
 	while not todos.is_empty():
 		w.append(todos.slice(0, size))
 		todos = todos.slice(size)

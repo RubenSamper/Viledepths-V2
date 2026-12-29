@@ -326,6 +326,8 @@ func _cine(j):
 # ---------- título
 func _titulo(j):
 	_velo_lateral([[0.0, 0.86], [W * 0.34, 0.5], [W * 0.62, 0.0]])
+	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
+	txt("Versión %s" % ver if ver != "" else "Versión de desarrollo", W - 24, H - 20, 18, Color("c8b47f"), negrita, 2)
 	txt("Viledepths", 62, 134, 116, WAX, titulo)
 	draw_line(Vector2(66, 254), Vector2(66, 286 + 44 * 8 - 28), Color(0.85, 0.71, 0.37, 0.22), 1.0)
 	var ops := []
@@ -695,6 +697,72 @@ func _fin(j):
 		pantalla = "titulo"
 		j.modo = "menu", 2, 20)
 
+# foto del modelo 3D del arma, puesta en diagonal; las que no tienen modelo se quedan con su icono
+var _fotos := {}
+
+func _foto_arma(icono: String, centro: Vector2, tam: float, a: float) -> bool:
+	if not icono.begins_with("w_"):
+		return false
+	var b := icono.substr(2)
+	if not _fotos.has(b):
+		_fotos[b] = _fotografiar(b)
+	if _fotos[b] == null:
+		return false
+	draw_texture_rect(_fotos[b].get_texture(), Rect2(centro - Vector2.ONE * tam / 2, Vector2.ONE * tam), false, Color(1, 1, 1, a))
+	return true
+
+func _fotografiar(b: String):
+	var m = juego.manos
+	if m == null or not m.datos.armas.has(b):
+		return null
+	var v := SubViewport.new()
+	v.size = Vector2i(192, 192)
+	v.own_world_3d = true
+	v.transparent_bg = true
+	v.msaa_3d = Viewport.MSAA_4X
+	v.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(v)
+	var malla: ArrayMesh = m._guardada("arma:" + b, m.datos.armas[b])
+	var caja_m := malla.get_aabb()
+	var mi := MeshInstance3D.new()
+	mi.mesh = malla
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 0.55
+	mat.metallic = 0.25
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mi.material_override = mat
+	# el lado largo, de pie y luego inclinado
+	var t := caja_m.size
+	var de_pie := Basis.IDENTITY
+	if t.z >= t.y and t.z >= t.x:
+		de_pie = Basis(Vector3.RIGHT, -PI / 2)
+	elif t.x >= t.y:
+		de_pie = Basis(Vector3.BACK, PI / 2)
+	var base := Basis(Vector3.BACK, -0.75) * Basis(Vector3.UP, 0.7) * de_pie
+	mi.transform = Transform3D(base, -(base * caja_m.get_center()))
+	v.add_child(mi)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	var caja_g: AABB = mi.transform * caja_m
+	cam.size = maxf(caja_g.size.x, caja_g.size.y) * 1.08
+	cam.position = Vector3(0, 0, 10)
+	v.add_child(cam)
+	var env := Environment.new()
+	env.background_mode = Environment.BG_CLEAR_COLOR
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color.WHITE
+	env.ambient_light_energy = 0.7
+	cam.environment = env
+	for luz in [[Vector3(-0.7, 0.6, 0), Color("fff0dd"), 1.6], [Vector3(0.2, -2.3, 0), Color("88aaff"), 0.9]]:
+		var l := DirectionalLight3D.new()
+		l.rotation = luz[0]
+		l.light_color = luz[1]
+		l.light_energy = luz[2]
+		v.add_child(l)
+	return v
+
 # ---------- cartas (dones, botín, mercader, menús)
 func _cartas(j):
 	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.012, 0.008, 0.62))
@@ -750,7 +818,8 @@ func _cartas(j):
 	if not info.is_empty():
 		var q = Rect2(r.position.x + 40, y0, bw - 80, info_alto - 10)
 		caja(q, Color(0, 0, 0, 0.3), Color(info.c, 0.45))
-		ico(info.i, Vector2(q.position.x + 36, q.get_center().y), 60, info.c)
+		if not _foto_arma(info.i, Vector2(q.position.x + 36, q.get_center().y), 66, 1.0):
+			ico(info.i, Vector2(q.position.x + 36, q.get_center().y), 60, info.c)
 		txt(info.t, q.position.x + 74, q.position.y + 22, 19, info.c, titulo)
 		parrafo(info.d, q.position.x + 74, q.position.y + 42, q.size.x - 90, 15, Color("c2b393"), 1.3)
 		y0 += info_alto
@@ -762,12 +831,14 @@ func _cartas(j):
 		var sobre = (c.has_point(raton()) and not o.x) or (j.opciones.mando and i == j.opciones.sel)
 		if sobre:
 			c.position.y -= 3
-		degradado(_r(c), Color("41362d") if sobre else Color("352d28"), Color("2d2521") if sobre else Color("25201f"))
-		draw_rect(c, Color(0.56, 0.46, 0.3, 0.48), false, 1.0)
 		var borde = Color(o.c)
-		draw_rect(Rect2(c.position, Vector2(c.size.x, 3)), Color(borde, 0.3) if o.x else borde.lerp(Color("8e744c"), 0.5))
+		# cada carta, teñida de su color
+		var tinte := 0.05 if o.x else (0.42 if sobre else 0.27)
+		degradado(_r(c), Color("322a25").lerp(borde, tinte), Color("1d1816"))
+		draw_rect(c, Color(borde, 0.25 if o.x else 0.75), false, 2.0)
+		draw_rect(Rect2(c.position, Vector2(c.size.x, 6)), Color(borde, 0.3 if o.x else 1.0))
 		if sobre:
-			draw_rect(c.grow(2), LIT, false, 2.0)
+			draw_rect(c.grow(3), borde.lightened(0.25), false, 3.0)
 		var a = 0.4 if o.x else 1.0
 		if i < 9:
 			tecla_chica(c.position.x + 6, c.position.y + 8, str(i + 1), a)
@@ -781,12 +852,14 @@ func _cartas(j):
 		if icono != "" and alto >= 150:
 			# imagen grande en su medallón
 			var centro := Vector2(c.get_center().x, c.position.y + 46)
-			draw_circle(centro, 36, Color(0, 0, 0, 0.35 * a))
-			draw_arc(centro, 36, 0, TAU, 48, Color(borde, 0.55 * a), 1.5, true)
-			ico(icono, centro, 54, Color(borde, a * 0.95))
-			ty = c.position.y + 100
+			draw_circle(centro, 37, Color(0.05, 0.04, 0.035).lerp(borde, 0.22 * a))
+			draw_arc(centro, 37, 0, TAU, 48, Color(borde, a), 3.0, true)
+			if not _foto_arma(icono, centro, 70, a):
+				ico(icono, centro, 54, Color(borde.lightened(0.35), a))
+			ty = c.position.y + 102
 		elif icono != "":
-			ico(icono, Vector2(c.end.x - 20, c.position.y + 20), 28, Color(borde, a * 0.85))
+			if not _foto_arma(icono, Vector2(c.end.x - 24, c.position.y + 26), 42, a):
+				ico(icono, Vector2(c.end.x - 20, c.position.y + 20), 28, Color(borde.lightened(0.25), a))
 		var tam = 19 if cw > 250 else 16
 		var th = parrafo(o.n, c.position.x + 24, ty, c.size.x - 48, tam, Color(borde, a), 1.1, titulo, 1)
 		var resto = fondo - (ty + th)
@@ -797,7 +870,7 @@ func _cartas(j):
 			parrafo(o.d, c.position.x + 12, ty + th + 2, c.size.x - 24, tp, Color(0.69, 0.63, 0.52, a), 1.25, null, 1)
 		if chip != "":
 			var ew = ancho_de(chip, 14, negrita) + 20
-			caja(Rect2(c.get_center().x - ew / 2, c.end.y - 25, ew, 20), Color(0, 0, 0, 0.4), Color(0.85, 0.71, 0.37, 0.35 * a))
+			caja(Rect2(c.get_center().x - ew / 2, c.end.y - 25, ew, 20), Color(Color.BLACK.lerp(borde, 0.25), 0.8), Color(borde, 0.8 * a))
 			txt(chip, c.get_center().x, c.end.y - 10, 14, Color(0.93, 0.82, 0.55, a), negrita, 1)
 	var by = y0 + filas * alto
 	for b in botones:
@@ -1114,6 +1187,13 @@ func _habilidades(j, P, S):
 		der = {"i": "h_nova", "c": Color("c89aff" if P.cls == 4 else "9fdcf0")}
 	der.key = "Clic der."
 	var hab = {"i": "a%d" % P.cls, "c": Color(D.CLS[P.cls].col), "k": clampf(P.ab / maxf(0.01, S.abCd), 0, 1), "key": nombre_tecla("ab"), "on": P.furia > 0 or P.sombra > 0 or P.guard > 0}
+	if j.ultis.equipada() >= 0:
+		var u: Array = j.ultis.info()
+		hab.i = u[2]
+		hab.c = Color(u[3])
+		if not j.ultis.acto.is_empty():
+			hab.n = 4 - j.ultis.acto.n
+			hab.on = true
 	if P.ab > 0:
 		hab.n = ceili(P.ab)
 	var esq = {"i": "dash", "c": Color("bfe0ee"), "k": clampf(P.dashCd / maxf(0.01, S.dashCd), 0, 1) if P.dashU >= S.dashN else 0.0, "key": nombre_tecla("dash"), "off": P.st < 12}
