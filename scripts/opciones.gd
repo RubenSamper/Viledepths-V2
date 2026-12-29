@@ -1,7 +1,7 @@
 extends RefCounted
 # Opciones (volumen, sensibilidad, teclas), modo «Probar armas» (practica.js) y mando (mando.js)
-const ACCIONES := {"fwd": "Avanzar", "back": "Retroceder", "left": "Izquierda", "right": "Derecha", "dash": "Esquivar", "jump": "Saltar", "use": "Usar", "flask": "Frasco", "swap": "Cambiar de arma", "ab": "Habilidad"}
-const BOTONES := {JOY_BUTTON_A: "jump", JOY_BUTTON_B: "dash", JOY_BUTTON_X: "use", JOY_BUTTON_Y: "swap", JOY_BUTTON_LEFT_SHOULDER: "flask", JOY_BUTTON_RIGHT_SHOULDER: "ab"}
+const ACCIONES := {"fwd": "Avanzar", "back": "Retroceder", "left": "Izquierda", "right": "Derecha", "dash": "Esquivar", "jump": "Saltar", "use": "Usar", "flask": "Frasco", "swap": "Cambiar de arma", "ab": "Habilidad", "ulti": "Ulti"}
+const BOTONES := {JOY_BUTTON_A: "jump", JOY_BUTTON_B: "dash", JOY_BUTTON_X: "use", JOY_BUTTON_Y: "swap", JOY_BUTTON_LEFT_SHOULDER: "flask", JOY_BUTTON_RIGHT_SHOULDER: "ab", JOY_BUTTON_RIGHT_STICK: "ulti"}
 const ZONA_MUERTA := 0.18
 const GIRO := 3.2
 var j
@@ -179,7 +179,8 @@ func probar_ulti(i: int, elem: int):
 	j.P.ulti = i
 	j.P.elem = elem
 	j.P.ab = 0.0
-	j.msg("Pulsa %s para lanzarla" % j.hud.nombre_tecla("ab"))
+	j.P.ucd = 0.0
+	j.msg("Pulsa %s para lanzarla" % j.hud.nombre_tecla("ulti"))
 
 # ---------- cada fotograma
 func tick(dt: float):

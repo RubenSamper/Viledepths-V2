@@ -28,7 +28,7 @@ enum {SPAWN, MOVE, WIND, REC, STAG, RUSH, CAST, SUM, RAIN}
 const T = 3.0
 const COMBO_PAUSE = 0.6
 const DASH_CD = 2.4
-var TECLAS = {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "dash": KEY_SHIFT, "jump": KEY_SPACE, "use": KEY_E, "flask": KEY_F, "swap": KEY_Q, "ab": KEY_R}
+var TECLAS = {"fwd": KEY_W, "back": KEY_S, "left": KEY_A, "right": KEY_D, "dash": KEY_SHIFT, "jump": KEY_SPACE, "use": KEY_E, "flask": KEY_F, "swap": KEY_Q, "ab": KEY_R, "ulti": KEY_T}
 const RAR_M = [1.0, 1.2, 1.45, 1.8]
 
 var P := {}
@@ -163,7 +163,7 @@ func msg(t: String):
 func nueva_partida(cls: int, semilla_ := -1):
 	var C = D.CLS[cls]
 	P = {"cls": cls, "lv": 1, "xp": 0.0, "boons": {}, "w": [], "cur": 0, "hp": 0.0, "st": 0.0, "mp": 0.0, "flasks": 3, "kills": 0, "lvQ": 0, "alma": 0,
-		"x": 0.0, "y": 0.0, "z": 0.0, "vy": 0.0, "yaw": 0.0, "pitch": 0.0, "vx": 0.0, "vz": 0.0, "cd": 0.0, "dash": 0.0, "dashCd": 0.0, "dashU": 0, "inv": 0.0, "block": 0.0, "down": false, "atk": null, "an": 0, "stDelay": 0.0, "swap": 0.0, "dx": 0.0, "dz": 0.0, "combo": 0, "comboT": 0.0, "emb": 0.0, "ab": 0.0, "furia": 0.0, "sombra": 0.0, "sombraA": 0.0, "ardiendo": 0.0, "lava_t": 0.0, "guard": 0.0, "safe": null,
+		"x": 0.0, "y": 0.0, "z": 0.0, "vy": 0.0, "yaw": 0.0, "pitch": 0.0, "vx": 0.0, "vz": 0.0, "cd": 0.0, "dash": 0.0, "dashCd": 0.0, "dashU": 0, "inv": 0.0, "block": 0.0, "down": false, "atk": null, "an": 0, "stDelay": 0.0, "swap": 0.0, "dx": 0.0, "dz": 0.0, "combo": 0, "comboT": 0.0, "emb": 0.0, "ab": 0.0, "ucd": 0.0, "ucdT": 1.0, "furia": 0.0, "sombra": 0.0, "sombraA": 0.0, "ardiendo": 0.0, "lava_t": 0.0, "guard": 0.0, "safe": null,
 		"altCd": 0.0, "spin": 0.0, "spinS": null, "leapT": 0.0, "leap": null, "chg": null, "mcar": null, "tor": null, "roca": null, "coraza": 0.0, "slamT": 0.0, "gancho": null, "carga": null, "cargaH": false, "prot": 0.0, "protK": 0.55, "rage": 0, "rageT": 0.0,
 		"ash": 0, "eq": [null, null, null, null, null, null, null, null, null], "abiertos": {}, "altar": -1, "cirio": false, "tienda_planta": -1, "comprado": {}, "hpCut": 0, "golpes": 0, "matados": 0, "eco_vigilia": -1, "pacto": 0, "ev_planta": -1, "comprado_ev": 0, "cofres": 0, "caidas": 0, "t": 0.0,
 		"ulti": -1, "ulv": [0, 0, 0], "uown": [false, false, false], "elem": 0, "elems": [true, false, false, false]}
@@ -673,6 +673,8 @@ func _unhandled_input(ev):
 				_montar_arma()
 			elif k == TECLAS.ab:
 				_habilidad()
+			elif k == TECLAS.ulti:
+				ultis.pulsar()
 			elif k == TECLAS.use:
 				var u = botin.usable()
 				if not u.is_empty():
@@ -932,7 +934,7 @@ func _tick_jugador(dt):
 		if P.dashCd <= 0:
 			P.dashU -= 1
 			P.dashCd = S.dashCd if P.dashU > 0 else 0.0
-	for k in ["cd", "inv", "swap", "stDelay", "comboT", "emb", "ab", "furia", "sombra", "sombraA", "guard", "altCd"]:
+	for k in ["cd", "inv", "swap", "stDelay", "comboT", "emb", "ab", "ucd", "furia", "sombra", "sombraA", "guard", "altCd"]:
 		P[k] = maxf(0, P[k] - dt)
 	if P.comboT == 0:
 		P.combo = 0
@@ -1591,7 +1593,8 @@ func _alrededor(rad: float, fn: Callable) -> int:
 	return n
 
 func _habilidad():
-	if ultis.pulsar():
+	if not ultis.acto.is_empty():   # con el arcabuz fuera, R también dispara
+		ultis.pulsar()
 		return
 	if P.ab > 0:
 		return

@@ -632,7 +632,7 @@ func _ayuda(j):
 	for a in ["fwd", "left", "back", "right"]:
 		mover.append(OS.get_keycode_string(j.TECLAS[a]))
 	var cols = [["Moverte", [[mover, "Andar"], [["Ratón"], "Mirar y apuntar"], [[nombre_tecla("jump")], "Saltar"], [[nombre_tecla("dash")], "Esquivar: no recibes daño mientras dura"]]],
-		["Luchar", [[["Clic izq."], "Atacar o lanzar el hechizo"], [["Clic der."], "Escudo, golpe especial o curarte"], [[nombre_tecla("ab")], "Habilidad de tu clase"], [[nombre_tecla("swap")], "Cambiar de arma"], [[nombre_tecla("flask")], "Beber un frasco: te cura"]]],
+		["Luchar", [[["Clic izq."], "Atacar o lanzar el hechizo"], [["Clic der."], "Escudo, golpe especial o curarte"], [[nombre_tecla("ab")], "Habilidad de tu clase"], [[nombre_tecla("ulti")], "Tu ulti, si tienes una"], [[nombre_tecla("swap")], "Cambiar de arma"], [[nombre_tecla("flask")], "Beber un frasco: te cura"]]],
 		["Lo demás", [[[nombre_tecla("use")], "Usar el altar, los cofres o el mercader"], [["C"], "Ver tus estadísticas y tu equipo"], [["1", "2", "3"], "Elegir una carta"], [["M"], "Mapa grande"], [["Esc", "P"], "Pausa"]]]]
 	for i in 3:
 		var x = x0 + i * 294
@@ -1189,22 +1189,27 @@ func _habilidades(j, P, S):
 		der = {"i": "h_nova", "c": Color("c89aff" if P.cls == 4 else "9fdcf0")}
 	der.key = "Clic der."
 	var hab = {"i": "a%d" % P.cls, "c": Color(D.CLS[P.cls].col), "k": clampf(P.ab / maxf(0.01, S.abCd), 0, 1), "key": nombre_tecla("ab"), "on": P.furia > 0 or P.sombra > 0 or P.guard > 0}
-	if j.ultis.equipada() >= 0:
-		var u: Array = j.ultis.info()
-		hab.i = u[2]
-		hab.c = Color(u[3])
-		if not j.ultis.acto.is_empty():
-			hab.n = 4 - j.ultis.acto.n
-			hab.on = true
 	if P.ab > 0:
 		hab.n = ceili(P.ab)
+	var ulti := {}
+	if j.ultis.equipada() >= 0:
+		var u: Array = j.ultis.info()
+		ulti = {"i": u[2], "c": Color(u[3]), "k": clampf(P.ucd / maxf(0.01, P.ucdT), 0, 1), "key": nombre_tecla("ulti")}
+		if P.ucd > 0:
+			ulti.n = ceili(P.ucd)
+		if not j.ultis.acto.is_empty():
+			ulti.n = 4 - j.ultis.acto.n
+			ulti.k = 0.0
+			ulti.on = true
 	var esq = {"i": "dash", "c": Color("bfe0ee"), "k": clampf(P.dashCd / maxf(0.01, S.dashCd), 0, 1) if P.dashU >= S.dashN else 0.0, "key": nombre_tecla("dash"), "off": P.st < 12}
 	if S.dashN > 1:
 		esq.pips = [S.dashN - P.dashU, S.dashN]
 	var lista = [fuego, der, hab, {"i": "w_" + W2.b, "c": _color_arma(W2), "key": nombre_tecla("swap"), "off": true}, esq,
 		{"i": "frasco", "c": Color("e0574a"), "key": nombre_tecla("flask"), "n": P.flasks, "off": P.flasks <= 0}]
+	if not ulti.is_empty():
+		lista.insert(3, ulti)
 	var z = 52.0
-	var x = maxf(460.0, minf(W / 2 - (z * 6 + 45) / 2, W - 620))
+	var x = maxf(460.0, minf(W / 2 - (z * lista.size() + 9 * (lista.size() - 1)) / 2, W - 620))
 	for i in lista.size():
 		_hueco(x + i * (z + 9), H - z - 30, z, lista[i])
 	var rx = W - 24

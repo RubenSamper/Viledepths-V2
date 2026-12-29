@@ -1,20 +1,23 @@
 extends Node3D
-# Las ultis (tecla R): tres por clase. Se compran y mejoran en El Relicario; hasta entonces sigue la habilidad de siempre.
+# Las ultis (tecla T): tres por clase, aparte de la habilidad de clase (R). Se compran y mejoran al mercader oscuro.
 # En grupo cada jugador calcula su daño, el anfitrión mueve, frena y aturde, y los demás ven los efectos (suceso "ul").
 const Roca = preload("res://scripts/roca.gd")
 
 const COMPRA := 90
 const MEJORA := [50, 80, 120]
 
+# recarga de cada ulti, en segundos (por clase)
+const RECARGA := [[40.0, 55.0, 45.0], [60.0, 45.0, 55.0], [55.0, 45.0, 40.0], [35.0, 45.0, 70.0], [70.0, 45.0, 50.0]]
+const POTENCIA := 0.65   # cuánto pegan las ultis
 # por clase: nombre, qué hace, icono y color
 const LISTA := [
 	[["Descenso", "Saltas sobre el aliado que tengas en la mira y aterrizas aturdiendo", "h_meteoro", "ffd86a"],
 		["Santuario", "Un aura que te sigue: borra proyectiles, frena enemigos y protege a los aliados", "egida", "7ee8ff"],
 		["Cuatro campanadas", "Cuatro ondas a tu alrededor; la cuarta es enorme y aturde", "h_luz", "fff0a0"]],
-	[["Último acto", "Sacas un arcabuz del velo: 4 disparos con R, el cuarto es crítico. Moverte cancela", "c_letal", "ff6a55"],
+	[["Último acto", "Sacas un arcabuz del velo: 4 disparos con la tecla de la ulti, el cuarto es crítico. Moverte cancela", "c_letal", "ff6a55"],
 		["Viento cortante", "Saltas de enemigo en enemigo cortando a cada uno", "dash", "8affc8"],
 		["Segunda piel", "Te vuelves invisible y lanzas dardos que persiguen", "c_sombra", "b07cff"]],
-	[["Ventisca", "Tornado que levanta a los enemigos y los deja sin atacar. Con un elemento, tormenta de ese elemento", "h_frio", "9fe0ff"],
+	[["Tornado", "Levanta a los enemigos y los deja sin atacar. Las mejoras le añaden fuego, hielo o rayo", "h_frio", "9fe0ff"],
 		["Sinfonía", "Fuego, hielo, rayo y una explosión final donde apuntas", "h_nova", "ff9ad8"],
 		["Enjambre", "Orbes que buscan solos a los enemigos", "a0", "c8a0ff"]],
 	[["Coz", "Patada que lanza lejos y deja una flecha en el suelo que frena a quien la pise", "b_aturde", "ff9a40"],
@@ -24,12 +27,12 @@ const LISTA := [
 		["Réquiem", "Cuatro salvas de calaveras; la cuarta te cura", "w_calaveras", "a0ffb0"],
 		["Plaga", "Una peste que salta de muerto en muerto", "n_plaga", "b8e040"]],
 ]
-# elementos de la Ventisca del Hereje: nombre, color, marca de estado y precio
+# mejoras del tornado del Hereje: nombre, color, marca de estado y precio
 const ELEM := [
-	["Viento (tornado)", "cfe8ff", "", 0],
-	["Ventisca de fuego", "ff6a20", "fuego", 60],
-	["Ventisca de escarcha", "6ac8ff", "hielo", 60],
-	["Ventisca de rayos", "c8a0ff", "rayo", 70],
+	["Tornado sin mejora", "cfe8ff", "", 0],
+	["Tornado ígneo", "ff6a20", "fuego", 60],
+	["Tornado gélido", "6ac8ff", "hielo", 60],
+	["Tornado eléctrico", "c8a0ff", "rayo", 70],
 ]
 
 var j
@@ -39,6 +42,7 @@ var salto := {}       # Descenso
 var patada := {}      # Coz
 var arcabuz: Node3D
 var pierna: Node3D
+var piernas: Array = []   # las dos, para los saltos
 var _sangre := 0
 
 func _init(juego):
@@ -55,13 +59,13 @@ func nivel(i := -1) -> int:
 		return 0
 	return int(j.P.ulv[i])
 
-# +25 % de daño, +15 % de duración y -12 % de recarga por nivel
+# +15 % de daño, +10 % de duración y -8 % de recarga por nivel
 func poder() -> float:
 	var P = j.P
-	return j.S.ab * (1 + 0.11 * (maxi(P.w[0].lvl, P.w[1].lvl) - 1)) * (1 + 0.25 * nivel())
+	return j.S.ab * POTENCIA * (1 + 0.07 * (maxi(P.w[0].lvl, P.w[1].lvl) - 1)) * (1 + 0.15 * nivel())
 
 func dura(d: float) -> float:
-	return d * (1 + 0.15 * nivel())
+	return d * (1 + 0.1 * nivel())
 
 func info(i := -1) -> Array:
 	if i < 0:
@@ -197,9 +201,10 @@ func limpiar():
 	_sangre = 0
 	if pierna:
 		pierna.visible = false
+	_pies_fuera()
 
-# ---------- la tecla R
-# true si la tecla ya está atendida y no hay que lanzar la habilidad de clase
+# ---------- la tecla de la ulti
+# true si se ha atendido
 func pulsar() -> bool:
 	var i := equipada()
 	if i < 0 or j.P.down:
@@ -207,7 +212,7 @@ func pulsar() -> bool:
 	if not acto.is_empty():
 		_disparo()
 		return true
-	if j.P.ab > 0 or ocupado():
+	if j.P.ucd > 0 or ocupado():
 		return true
 	[[_descenso, _santuario, _campanadas], [_ultimo_acto, _viento, _piel], [_ventisca, _sinfonia, _enjambre],
 		[_coz, _ejecutor, _ultima_sangre], [_titan, _requiem, _plaga]][int(j.P.cls)][i].call()
@@ -215,17 +220,63 @@ func pulsar() -> bool:
 
 func _recarga():
 	var P = j.P
-	P.ab = j.S.abCd * (1 - 0.12 * nivel())
+	# los dones que acortan la habilidad de clase acortan también la ulti
+	var dones: float = j.S.abCd / maxf(1.0, float(D.CLS[int(P.cls)].ab.cd))
+	P.ucd = float(RECARGA[int(P.cls)][equipada()]) * dones * (1 - 0.08 * nivel())
 	if j.opciones.activa:   # en pruebas, para probarlas seguidas
-		P.ab = minf(P.ab, 3.0)
+		P.ucd = 3.0
+	P.ucdT = P.ucd
 	P.an += 1
-	if j.botin.unica("eco"):
-		P.st = j.S.st
-		P.mp = j.S.mp
 
 func _no(t: String):
 	Snd.sfx("no")
 	j.msg(t)
+
+# ---------- saltos: subida, caída en picado mirando abajo y patadas
+const MIRA_ABAJO := -1.15
+
+func _arco(k: float, h: float) -> float:
+	if k < 0.55:
+		return h * sin(k / 0.55 * PI / 2)
+	return h * (1 - pow((k - 0.55) / 0.45, 2))
+
+# altura del salto sin dar con el techo
+func _alto_salto(tope: float) -> float:
+	return clampf(_techo(j.P.x, j.P.z) - 2.1, 1.2, tope)
+
+func _encarar(x: float, z: float):
+	if Vector2(x - j.P.x, z - j.P.z).length() > 0.3:
+		j.P.yaw = atan2(j.P.x - x, j.P.z - z)
+
+# k: cuánto se estiran las piernas; t: marca el pataleo
+func _pies(k: float, t: float):
+	if piernas.is_empty():
+		piernas = [_crear_pierna(), _crear_pierna()]
+	for i in 2:
+		var lado := -1.0 if i == 0 else 1.0
+		var golpe := maxf(0.0, sin(t * 24 + i * PI)) * k
+		var p: Node3D = piernas[i]
+		p.visible = k > 0.01
+		p.position = Vector3(lado * 0.19, lerpf(-0.95, -0.44, k), lerpf(0.0, -0.5, k) - golpe * 0.3)
+		p.rotation = Vector3(lerpf(-0.7, 0.05, k) + golpe * 0.15, lado * 0.07, 0)
+	if j.manos:
+		j.manos.visible = false
+
+func _pies_fuera():
+	for p in piernas:
+		p.visible = false
+	if j.manos:
+		j.manos.visible = true
+
+# tras tocar suelo: unas patadas más y la vista vuelve a donde estaba
+func _aterriza(antes: float):
+	_nuevo(0.45, func(f, _dt):
+		var k: float = f.t / f.dur
+		_pies(1.0 - smoothstep(0.7, 1.0, k), f.t)
+		j.P.pitch = lerpf(MIRA_ABAJO, antes, smoothstep(0.4, 1.0, k)),
+		func(_f):
+			j.P.pitch = antes
+			_pies_fuera())
 
 # ============ Templaria ============
 func _descenso():
@@ -258,7 +309,8 @@ func _descenso():
 		return
 	_recarga()
 	_sfx("holy")
-	salto = {"t": 0.0, "dur": 0.95, "x0": P.x, "z0": P.z, "x": tx, "z": tz, "aliado": aliado}
+	_encarar(tx, tz)
+	salto = {"t": 0.0, "dur": 0.95, "x0": P.x, "z0": P.z, "x": tx, "z": tz, "aliado": aliado, "pitch": P.pitch, "alto": _alto_salto(3.6)}
 	_marca_caida(tx, tz)
 	_enviar(0, [tx, tz])
 
@@ -283,25 +335,28 @@ func _salto_tick(dt: float):
 	var s := k * k * (3 - 2 * k)
 	P.x = lerpf(salto.x0, salto.x, s)
 	P.z = lerpf(salto.z0, salto.z, s)
-	P.y = maxf(0.02, sin(k * PI) * 2.6)
+	P.y = maxf(0.02, _arco(k, salto.alto))
+	P.pitch = lerpf(salto.pitch, MIRA_ABAJO, smoothstep(0.1, 0.6, k))
+	_pies(smoothstep(0.4, 0.95, k), salto.t)
 	P.vy = 0.0
 	P.inv = maxf(P.inv, 0.3)
 	if k < 1:
 		return
 	P.y = 0.0
 	var aliado: String = salto.aliado
+	_aterriza(salto.pitch)
 	salto = {}
 	_sacude(0.7)
 	for e in _enemigos(P.x, P.z, 5):
 		_golpe(e, 50 * poder(), 14, "rayo")
-	P.guard = 5.0
+	P.guard = 3.0
 	if aliado != "":
 		_enviar(9, [aliado])
 
 func _santuario():
 	_recarga()
 	_sfx("holy")
-	var d := dura(7)
+	var d := dura(5)
 	_aura_santa("", d, true)
 	_enviar(10, [d])
 
@@ -580,11 +635,15 @@ func _viento():
 		return
 	_recarga()
 	_sfx("dash")
-	var tope := 5 + nivel()
-	var s := {"dados": {}, "e": null, "t": 0.0, "n": 0, "x": 0.0, "z": 0.0}
-	_nuevo(3.0, func(f, dt):
+	var tope := 4 + nivel()
+	var s := {"dados": {}, "e": null, "t": 0.0, "n": 0, "x": 0.0, "z": 0.0, "espera": 0.0, "pitch": P.pitch}
+	_nuevo(7.0, func(f, dt):
 		P.inv = maxf(P.inv, 0.25)
 		if s.e == null:
+			s.espera -= dt
+			if s.espera > 0:
+				_pies(1.0, s.espera)
+				return
 			var e = _cercano(P.x, P.z, 10, s.dados) if s.n < tope else null
 			if e == null:
 				f.t = f.dur
@@ -595,13 +654,18 @@ func _viento():
 			s.e = e
 			s.x = P.x
 			s.z = P.z
-		s.t += dt / 0.16
+		_encarar(s.e.x, s.e.z)
+		s.t += dt / 0.32
 		var k := minf(1, s.t)
 		var x := lerpf(s.x, s.e.x, k)
 		var z := lerpf(s.z, s.e.z, k)
 		if _anda(x, z) and not j.F.pit_at(x, z):
 			P.x = x
 			P.z = z
+		P.y = maxf(0.02, _arco(k, 1.5))
+		P.vy = 0.0
+		P.pitch = lerpf(P.pitch, -0.85, minf(1.0, dt * 10))
+		_pies(smoothstep(0.3, 0.9, k), s.t)
 		_fx("smoke_07", P.x, 1.0, P.z, {"s": 0.3, "s1": 0.9, "life": 0.3, "c": 0x8affc8, "a": 0.5})
 		if k < 1:
 			return
@@ -610,7 +674,13 @@ func _viento():
 			_fx("slash_02", s.e.x, 1.1, s.e.z, {"s": 1.6, "s1": 2.8, "life": 0.2, "c": 0x8affc8, "vr": 9.0})
 		_enviar(12, [P.x, P.z])
 		_sfx("dash")
-		s.e = null)
+		P.y = 0.0
+		s.espera = 0.16
+		s.e = null,
+		func(_f):
+			P.y = 0.0
+			if s.n > 0:
+				_aterriza(s.pitch))
 
 # proyectil que persigue. Solo el de quien lo lanza hace daño
 func _misil(o: Vector3, v: Vector3, c: Color, mio: bool, al_dar: Callable):
@@ -648,7 +718,7 @@ func _piel():
 	var P = j.P
 	_recarga()
 	_sfx("dark")
-	var d := dura(8)
+	var d := dura(5)
 	P.sombra = maxf(P.sombra, d)
 	P.sombraA = j.SOMBRA_ANIM
 	j.efectos.efk("oscuro", Vector3(P.x, 0.05, P.z), 1.2)
@@ -679,7 +749,7 @@ func _ventisca():
 		return
 	_recarga()
 	_sfx(["dark", "meteor", "frz", "zap"][el])
-	var d := dura(7)
+	var d := dura(5)
 	_tormenta(x, z, el, true, d)
 	_enviar(3, [x, z, el, d])
 
@@ -691,52 +761,40 @@ func _techo(x: float, z: float) -> float:
 		h = j.F.hgt[k]
 	return h if h > 1 else 6.0
 
+# un solo tornado (MagicTornade); la mejora elegida le suma su elemento
 func _tormenta(x: float, z: float, el: int, mia: bool, d: float):
 	var c := Color(ELEM[el][1])
 	var h := clampf(_techo(x, z) - 0.2, 2.6, 5.0)
-	var n := _nodo(x, z)
-	var aros := []
-	for i in 5:
-		var r := 0.4 + i * 0.42
-		var m := CylinderMesh.new()
-		m.top_radius = r + 0.35
-		m.bottom_radius = r * 0.55
-		m.height = h / 5
-		m.cap_top = false
-		m.cap_bottom = false
-		m.radial_segments = 20
-		aros.append(_mi(n, m, _mat(c, 0.13), Vector3(0, (h / 5) * (i + 0.5), 0)))
-	var radio := 4.5 if el > 0 else 4.0
-	j.efectos.efk(["vacio", "fuego", "hielo", "rayo"][el], Vector3(x, 0.1, z), 1.5)
-	var s := {"cd": 0.0, "chispa": 0.0, "efk": 1.6}
+	var radio := 4.2
+	var extra: String = ["", "fuego", "hielo", "rayo"][el]
+	var s := {"cd": 0.0, "chispa": 0.0, "efk": 0.0, "extra": 0.3}
+	_fx("twirl_02", x, 0.1, z, {"flat": true, "s": 7.0, "s1": 8.0, "life": d, "c": c, "a": 0.3, "vr": -6.0})
 	_nuevo(d, func(f, dt):
-		for i in aros.size():
-			aros[i].rotation.y += dt * (9 - i * 1.4)
-			aros[i].position.x = sin(f.t * 4 + i) * 0.08 * i
-			aros[i].position.z = cos(f.t * 4 + i) * 0.08 * i
 		s.efk -= dt
-		if s.efk <= 0:
-			s.efk = 1.6
-			j.efectos.efk(["vacio", "fuego", "hielo", "rayo"][el], Vector3(x, 0.1, z), 1.3)
+		if s.efk <= 0 and f.dur - f.t > 0.4:
+			s.efk = 0.7
+			j.efectos.efk("vacio", Vector3(x, 0.05, z), 1.7)
+		if extra != "":
+			s.extra -= dt
+			if s.extra <= 0:
+				s.extra = 1.1
+				j.efectos.efk(extra, Vector3(x, 0.1, z), 1.4)
 		s.chispa -= dt
 		if s.chispa <= 0:
 			s.chispa = 0.05
 			var a := randf() * TAU
-			var r := randf_range(0.5, 4.0 if el > 0 else 2.6)
 			var y := randf() * h
+			var r := 0.5 + y * 0.55
 			_fx(["smoke_04", "flame_02", "star_04", "spark_05"][el], x + cos(a) * r, y, z + sin(a) * r,
-				{"s": 0.5, "s1": 0.9 if el > 0 else 1.6, "life": 0.4, "c": c, "vr": 5.0, "a": 0.8 if el > 0 else 0.3,
-				"vx": -sin(a) * 6, "vz": cos(a) * 6, "vy": 1.5 if el == 1 else 0.3})
-			_fx("twirl_02", x, 0.1, z, {"flat": true, "s": 4.0, "s1": 5.0, "life": 0.2, "c": c, "a": 0.18, "vr": -8.0})
+				{"s": 0.45, "s1": 1.0, "life": 0.4, "c": c, "vr": 5.0, "a": 0.8 if el > 0 else 0.35,
+				"vx": -sin(a) * 7, "vz": cos(a) * 7, "vy": 1.6})
 		if _auth():
 			for e in _enemigos(x, z, radio):
 				if e.T.has("boss"):
 					continue
 				if el == 2:
-					e.slow = maxf(e.slow, 0.5)
-				if el != 0:
-					continue
-				# en el tornado: dan vueltas y no pueden atacar
+					e.slow = maxf(e.slow, 2.5)   # al salir siguen helados
+				# en el tornado dan vueltas y no pueden atacar
 				if e.st != j.STAG:
 					j._estado(e, j.STAG)
 				e.st_t = 0.0
@@ -745,20 +803,19 @@ func _tormenta(x: float, z: float, el: int, mia: bool, d: float):
 				var ang: float = v.angle() + dt * 4
 				var nr: float = lerpf(v.length(), 1.7, minf(1, dt * 2.5))
 				j.mover(e, x + cos(ang) * nr - e.x, z + sin(ang) * nr - e.z, e.T.r * 0.8, e.room, false)
-		if el == 0:   # flotando (se ve en todas las pantallas)
-			var k := minf(1, minf(f.t * 2, (f.dur - f.t) * 3))
-			for e in _enemigos(x, z, radio):
-				if not e.T.has("boss"):
-					e.m.position.y += (1.1 + sin(f.t * 5 + e.id) * 0.25) * k
-					e.m.rotation.y = f.t * 7 + e.id
+		# flotando (se ve en todas las pantallas)
+		var k := minf(1, minf(f.t * 2, (f.dur - f.t) * 3))
+		for e in _enemigos(x, z, radio):
+			if not e.T.has("boss"):
+				e.m.position.y += (1.1 + sin(f.t * 5 + e.id) * 0.25) * k
+				e.m.rotation.y = f.t * 7 + e.id
 		s.cd -= dt
 		if mia and s.cd <= 0:
 			s.cd = 0.5
 			for e in _enemigos(x, z, radio):
 				if el == 3:
 					j.efectos.rayo(Vector3(x, h, z), Vector3(e.x, _alto(e) * 0.5, e.z), c, 0.15)
-				_golpe(e, (16 if el > 0 else 7) * poder(), 0, ELEM[el][2]),
-		func(_f): n.queue_free())
+				_golpe(e, (13 if el > 0 else 7) * poder(), 0, ELEM[el][2]))
 
 const NOTAS := [["ff6a20", "fuego", "flame_02", "meteor", "fuego"], ["6ac8ff", "hielo", "star_04", "frz", "hielo"],
 	["c8a0ff", "rayo", "spark_05", "zap", "rayo"], ["ffffff", "rayo", "star_09", "boom", "luz"]]
@@ -804,7 +861,7 @@ func _orbes(x: float, z: float, tope: int, mios: bool):
 func _enjambre():
 	_recarga()
 	_sfx("zap")
-	var n := 18 + 4 * nivel()
+	var n := 12 + 2 * nivel()
 	_orbes(j.P.x, j.P.z, n, true)
 	_enviar(16, [j.P.x, j.P.z, n])
 
@@ -866,8 +923,8 @@ func _coz_tick(dt: float):
 			if Vector2(e.x - P.x, e.z - P.z).normalized().dot(f) > 0.55:
 				_golpe(e, 45 * poder(), 34, "rayo")
 				_fx("star_09", e.x, 1.0, e.z, {"s": 0.8, "s1": 2.4, "life": 0.2, "c": 0xffb060})
-		_flecha(P.x, P.z, f.x, f.y, dura(7))
-		_enviar(4, [P.x, P.z, f.x, f.y, dura(7)])
+		_flecha(P.x, P.z, f.x, f.y, dura(5))
+		_enviar(4, [P.x, P.z, f.x, f.y, dura(5)])
 	if t > 0.55:
 		patada = {}
 		pierna.visible = false
@@ -922,12 +979,14 @@ func _ejecutor():
 	_recarga()
 	_sfx("rage")
 	var tope := 4 + nivel()
-	var s := {"e": null, "t": 0.0, "n": 0, "x": 0.0, "z": 0.0, "espera": 0.0}
-	_nuevo(7.0, func(f, dt):
+	var s := {"e": null, "t": 0.0, "n": 0, "x": 0.0, "z": 0.0, "espera": 0.0, "pitch": P.pitch, "alto": 2.0}
+	_nuevo(8.0, func(f, dt):
 		P.inv = maxf(P.inv, 0.25)
 		if s.e == null:
 			s.espera -= dt
 			if s.espera > 0:
+				_pies(1.0, s.espera)
+				P.pitch = MIRA_ABAJO
 				return
 			var e = _presa() if s.n < tope else null
 			if e == null:
@@ -938,15 +997,19 @@ func _ejecutor():
 			s.e = e
 			s.x = P.x
 			s.z = P.z
-		s.t += dt / 0.5
+			s.alto = _alto_salto(3.0)
+		_encarar(s.e.x, s.e.z)
+		s.t += dt / 0.65
 		var k := minf(1, s.t)
 		var x := lerpf(s.x, s.e.x, k)
 		var z := lerpf(s.z, s.e.z, k)
 		if _anda(x, z) and not j.F.pit_at(x, z):
 			P.x = x
 			P.z = z
-		P.y = maxf(0.02, sin(k * PI) * 2.2)
+		P.y = maxf(0.02, _arco(k, s.alto))
 		P.vy = 0.0
+		P.pitch = lerpf(s.pitch if s.n == 1 else MIRA_ABAJO, MIRA_ABAJO, smoothstep(0.1, 0.6, k))
+		_pies(smoothstep(0.4, 0.95, k), s.t)
 		if k < 1:
 			return
 		P.y = 0.0
@@ -966,8 +1029,11 @@ func _ejecutor():
 		if vivo and j.enemigos.has(blanco.id) and (_auth() or antes / blanco.vida > 0.25):
 			f.t = f.dur
 		s.e = null
-		s.espera = 0.12,
-		func(_f): P.y = 0.0)
+		s.espera = 0.3,
+		func(_f):
+			P.y = 0.0
+			if s.n > 0:
+				_aterriza(s.pitch))
 
 func _aura_sangre(duenio: String, d: float):
 	var s := {"cd": 0.0}
@@ -983,7 +1049,7 @@ func _ultima_sangre():
 	var P = j.P
 	_recarga()
 	_sfx("rage")
-	var d := dura(7)
+	var d := dura(5)
 	_aro(P.x, P.z, 4, Color("ff2a55"))
 	_aura_sangre("", d)
 	_enviar(18, [d])
@@ -995,7 +1061,7 @@ func _ultima_sangre():
 		for id in vistos.keys():
 			if not j.enemigos.has(id):
 				vistos.erase(id)
-				_cura(0.08)
+				_cura(0.05)
 		for e in _enemigos(P.x, P.z, 9):
 			vistos[e.id] = true,
 		func(_f): _sangre = maxi(0, _sangre - 1))
@@ -1030,59 +1096,49 @@ func _titan():
 	_recarga()
 	_sfx("dark")
 	_sfx("boom")
-	var d := dura(14)
+	var d := dura(10)
 	_brota_titan(p.x, p.y, true, d)
 	_enviar(5, [p.x, p.y, d])
 
 func _brota_titan(x: float, z: float, mio: bool, d: float):
 	var alto := clampf(_techo(x, z) - 0.35, 2.4, 4.6)   # nunca atraviesa el techo
-	var k := alto / 4.0
-	var roca: ArrayMesh = Roca.malla()
-	var caja := roca.get_aabb()
-	var piedra := _solido(Color("8a847a"), 0.0, 0.97)
-	var oscura := _solido(Color("5c584f"), 0.0, 1.0)
-	var musgo := _solido(Color("56702f"), 0.0, 1.0)
-	for m in [piedra, oscura]:
-		m.albedo_texture = Roca.textura()
-	var ojo := _solido(Color("d0a0ff"), 0.0, 0.5, Color("a860ff"))
 	var raiz := _nodo(x, z)
 	var cuerpo := Node3D.new()
 	raiz.add_child(cuerpo)
-	# cada pieza es una roca estirada a un tamaño concreto
-	var pieza := func(padre: Node3D, mat: Material, pos: Vector3, tam: Vector3, ry := 0.0):
-		var n := Node3D.new()
-		n.position = pos * k
-		n.rotation.y = ry
-		padre.add_child(n)
-		var mi := _mi(n, roca, mat)
-		mi.scale = tam * k / caja.size
-		mi.position = -caja.get_center() * mi.scale
-	pieza.call(cuerpo, oscura, Vector3(0, 0.35, 0), Vector3(1.6, 0.9, 1.2))        # cadera, hundida en el suelo
-	pieza.call(cuerpo, piedra, Vector3(0, 1.15, 0), Vector3(1.3, 1, 0.95), 1.3)    # vientre
-	pieza.call(cuerpo, piedra, Vector3(0, 2.15, 0.05), Vector3(2.3, 1.5, 1.3), 0.4) # pecho
-	pieza.call(cuerpo, musgo, Vector3(-0.75, 2.9, -0.05), Vector3(1, 0.55, 0.9), 2.0)
-	pieza.call(cuerpo, musgo, Vector3(0.75, 2.9, -0.05), Vector3(1, 0.55, 0.9), 4.0)
-	pieza.call(cuerpo, piedra, Vector3(0, 3.3, 0.25), Vector3(0.85, 0.85, 0.8), 0.9) # cabeza
-	pieza.call(cuerpo, oscura, Vector3(0, 3.55, 0.45), Vector3(0.95, 0.28, 0.5))
-	for s in [-1, 1]:
-		pieza.call(cuerpo, ojo, Vector3(s * 0.19, 3.34, 0.66), Vector3(0.17, 0.09, 0.14))
-	pieza.call(cuerpo, ojo, Vector3(0, 2.15, 0.66), Vector3(0.3, 0.42, 0.2))       # núcleo del pecho
-	var brazos := []
-	for s in [-1, 1]:
-		var a := Node3D.new()
-		a.position = Vector3(s * 1.25, 2.55, 0) * k
-		cuerpo.add_child(a)
-		pieza.call(a, piedra, Vector3(s * 0.15, 0, 0), Vector3(0.9, 0.85, 0.85), float(s))
-		pieza.call(a, oscura, Vector3(s * 0.3, -0.65, 0.15), Vector3(0.55, 0.9, 0.55))
-		pieza.call(a, piedra, Vector3(s * 0.35, -1.35, 0.4), Vector3(0.75, 0.95, 0.75), s * 2.0)
-		pieza.call(a, piedra, Vector3(s * 0.35, -1.95, 0.55), Vector3(1.05, 0.85, 1.05), float(s)) # puño
-		brazos.append(a)
+	# el coloso del juego hecho piedra y enterrado hasta la cadera
+	var bicho: Modelo = Modelos.crear("coloso")
+	var esc: float = alto / (bicho.alto * 0.6)
+	var k := alto / 4.0
+	bicho.scale = Vector3.ONE * esc
+	bicho.position.y = -bicho.alto * 0.4 * esc
+	cuerpo.add_child(bicho)
+	var piedra: Texture2D = Roca.textura()
+	for mi in bicho.find_children("*", "MeshInstance3D", true, false):
+		var base = mi.material_override if mi.material_override != null else mi.mesh.surface_get_material(0)
+		if base is ShaderMaterial:
+			var m: ShaderMaterial = base.duplicate()
+			m.set_shader_parameter("albedo", piedra)
+			m.set_shader_parameter("tinte", Color("a29c90"))
+			m.set_shader_parameter("emision", Color(0.05, 0.02, 0.09))
+			mi.material_override = m
+	var golpe_anim: String = bicho.K.get("atk", "atk")
+	# corro de rocas rotas donde sale de la tierra
+	var roca: ArrayMesh = Roca.malla()
+	var suelo := _solido(Color("6c665c"), 0.0, 1.0)
+	suelo.albedo_texture = piedra
+	for i in 9:
+		var a := i * TAU / 9.0
+		var mi := _mi(cuerpo, roca, suelo, Vector3(cos(a), 0, sin(a)) * 1.15 * k)
+		mi.scale = Vector3.ONE * (0.28 + 0.12 * (i % 3)) * k
+		mi.rotation.y = a * 2.0
 	var luz := OmniLight3D.new()
 	luz.light_color = Color("a060ff")
 	luz.light_energy = 2.0
 	luz.omni_range = 6
 	luz.position = Vector3(0, 2.2, 1.2) * k
 	cuerpo.add_child(luz)
+	j.efectos.efk("meteoro", Vector3(x, 0.05, z), 1.3)
+	j.efectos.efk("escudo", Vector3(x, 0.05, z), 1.6)
 	var sala: int = j._sala_de(x, z)
 	var col := {"x": x, "z": z, "r": 1.05 * k, "h": 99.0, "t": "titan"}
 	if sala >= 0:
@@ -1090,7 +1146,7 @@ func _brota_titan(x: float, z: float, mio: bool, d: float):
 	_fx("scorch_02", x, 0.06, z, {"flat": true, "s": 4.5, "life": d, "c": 0x0c0806, "add": false, "a": 0.8, "fin": 0.85})
 	_fx("magic_02", x, 0.09, z, {"flat": true, "s": 3.0, "s1": 5.0, "life": 1.2, "c": 0xb070ff, "vr": 2.0})
 	j.efectos.chispas(Vector3(x, 0.3, z), 50, Color("7a7060"), 6.0, 0.22, 1.0)
-	var s := {"cd": 1.3, "golpe": {}, "lado": 0}
+	var s := {"cd": 1.3, "golpe": {}}
 	raiz.rotation.y = atan2(j.P.x - x, j.P.z - z)
 	cuerpo.position.y = -alto
 	_nuevo(d, func(f, dt):
@@ -1111,16 +1167,14 @@ func _brota_titan(x: float, z: float, mio: bool, d: float):
 			raiz.rotation.y += angle_difference(raiz.rotation.y, atan2(hacia.x - x, hacia.y - z)) * minf(1, dt * 7)
 		if cerca != null and s.cd <= 0 and sube >= 1 and baja >= 1:
 			s.cd = 1.5
-			s.lado ^= 1
 			s.golpe = {"t": 0.0, "x": cerca.x, "z": cerca.z, "dado": false}
-		for a in brazos:
-			a.rotation.x = sin(f.t * 1.6) * 0.05
 		if s.golpe.is_empty():
+			bicho.animar("idle", f.t * 0.7, true)
 			return
 		s.golpe.t += dt
 		var t: float = s.golpe.t
-		var rx := -2.4 * t / 0.45 if t < 0.45 else (-2.4 + ((t - 0.45) / 0.15) * 1.7 if t < 0.6 else -0.7 * maxf(0, 1 - (t - 0.6) / 0.4))
-		brazos[s.lado].rotation.x = rx
+		var pega: float = bicho.duracion(golpe_anim) * float(bicho.K.get("hit", 0.5))
+		bicho.animar(golpe_anim, pega * t / 0.6 if t < 0.6 else pega + (t - 0.6), false, 0.3)
 		if t >= 0.6 and not s.golpe.dado:
 			s.golpe.dado = true
 			var px: float = s.golpe.x
@@ -1132,7 +1186,7 @@ func _brota_titan(x: float, z: float, mio: bool, d: float):
 			if mio:
 				for e in _enemigos(px, pz, 1.9):
 					_golpe(e, 65 * poder(), 12, "rayo")
-		if t > 1:
+		if t > 1.1:
 			s.golpe = {},
 		func(_f):
 			if sala >= 0 and sala < j.F.rooms.size():
@@ -1157,7 +1211,7 @@ func _requiem():
 			_misil(Vector3(P.x, 1.4, P.z), Vector3(v.x, 0, v.y), c, true, func(e):
 				_golpe(e, (30 if ultima else 17) * poder(), 3)
 				if ultima:
-					_cura(0.04))
+					_cura(0.025))
 			if i % 3 == 0:
 				_enviar(19, [P.x, P.z, v.x, v.y]))
 
@@ -1176,7 +1230,7 @@ func _plaga():
 	var enfermos := {primero.id: Vector2(primero.x, primero.z)}
 	var tuvieron := {primero.id: true}
 	var s := {"cd": 0.0}
-	_nuevo(dura(10), func(f, dt):
+	_nuevo(dura(8), func(f, dt):
 		s.cd -= dt
 		var late: bool = s.cd <= 0
 		if late:
