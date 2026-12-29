@@ -195,6 +195,26 @@ static func manual(h, _j):
 	h.boton(Rect2(h.W / 2 + 130, by, 220, 42), "Volver", h.avanzar, 1)
 
 # armería del modo «Probar armas»: pestañas por clase y sus armas en fichas
+static func _armeria_ultis(h, j, r: Rect2):
+	var O = j.opciones
+	var cw = (r.size.x - 40 - 2 * 12) / 3.0
+	for i in j.cartas.size():
+		var elemento: bool = i >= 3
+		var u: Array = O.Ultis.ELEM[i - 2] if elemento else O.Ultis.LISTA[O.clase_armeria][i]
+		var col := Color(u[1] if elemento else u[3])
+		var q = Rect2(r.position.x + 20 + (i % 3) * (cw + 12), r.position.y + 176 + (i / 3) * 172, cw, 160)
+		var sobre = _fila(h, q) or (O.mando and i == O.sel)
+		h.draw_rect(Rect2(q.position, Vector2(q.size.x, 4)), col)
+		if sobre:
+			h.draw_rect(q, h.LIT, false, 2.0)
+		h.draw_circle(q.position + Vector2(44, 48), 31, Color(0, 0, 0, 0.45))
+		h.draw_arc(q.position + Vector2(44, 48), 31, 0, TAU, 32, col, 2.0)
+		h.ico(["c_letal", "h_frio", "h_nova"][i - 3] if elemento else u[2], q.position + Vector2(44, 48), 46, col)
+		h.parrafo(j.cartas[i].n, q.position.x + 86, q.position.y + 38, q.size.x - 94, 19, h.WAX, 1.05, h.titulo)
+		h.parrafo(j.cartas[i].d, q.position.x + 12, q.position.y + 102, q.size.x - 24, 13, TEXTO, 1.25)
+		h.tecla_chica(q.end.x - 26, q.end.y - 26, str(i + 1))
+	h.boton(Rect2(r.end.x - 200, r.end.y - 56, 180, 40), "Cerrar", j.cerrar_cartas, 1)
+
 static func armeria(h, j):
 	var O = j.opciones
 	var r = _caja(h, 1060, 660, "Armería de pruebas", j.cartas_sub)
@@ -211,8 +231,13 @@ static func armeria(h, j):
 		h.txt(D.CLS[i].n, q.position.x + 64, q.get_center().y + (0 if i == P.cls else 7), 20, h.WAX, h.titulo)
 		if i == P.cls:
 			h.txt("estás jugando", q.position.x + 64, q.get_center().y + 18, 12, Color("c4a870"))
-	var lista = O.armas_de(O.clase_armeria)
+	for p in 2:
+		h.boton(Rect2(r.end.x - 290 + p * 140, r.position.y + 24, 130, 38), ["Armas", "Ultis"][p], O.pestana.bind(p == 1), 3 if O.ver_ultis == (p == 1) else 0)
 	h.ficha_pendiente = ""
+	if O.ver_ultis:
+		_armeria_ultis(h, j, r)
+		return
+	var lista = O.armas_de(O.clase_armeria)
 	var cw = (r.size.x - 40 - 2 * 12) / 3.0
 	var ch := 186.0
 	for i in lista.size():

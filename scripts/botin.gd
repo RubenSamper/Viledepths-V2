@@ -551,6 +551,8 @@ func puesto(quien: String):
 					o.f.call()
 					j._recalc()
 					puesto(quien), o.get("col", Color("e8dcc0")), vendido or o.get("no", false) or P.ash < o.c, o.i, "Vendido" if vendido else "%d de ceniza" % o.c))
+	if quien == "buhonero":
+		ops.append(_op("Ultis del velo", "Compra, equipa o mejora tus ultis, a cambio de sangre", j.relicario.abrir.bind(puesto.bind(quien)), Color("c090ff"), false, "n_tumba", "Ver"))
 	j.mostrar_cartas(PUESTOS[quien][0], "%s · Tienes %d de ceniza" % [PUESTOS[quien][1], P.ash], ops, true, {"tipo": "tienda"})
 
 # ---------- cofres en el mapa
@@ -598,8 +600,6 @@ func usable() -> Dictionary:
 	var r = j.F.rooms[id]
 	for c in r.cols:
 		var d = Vector2(c.x - P.x, c.z - P.z).length()
-		if c.t == "relicario" and d < 2.4:
-			return {"t": "Abrir el Relicario", "f": j.relicario.abrir}
 		if c.t == "altar" and d < 3.2 and (j.horda.h == null or j.horda.h.s != 1):
 			return {"t": "Rezar en el altar", "f": usar_altar}
 		if c.t == "shop" and d < 2.8:
@@ -760,5 +760,6 @@ func oscuro():
 		_trato("Contrato de sombras", "+12 % de crítico y +0,5 de daño crítico", 0.3, 32, "El trato está sellado."),
 		_trato("Piel de ceniza", "Recibes un 15 % menos de daño y devuelves 15", 0.35, 64, "El trato está sellado."),
 		_trato("Frasco sin fondo", "+2 frascos máximos y robas un 4 % del daño como vida", 0.3, 128, "El trato está sellado."),
+		_op("Ultis del velo", "Compra, equipa o mejora tus ultis, a cambio de sangre", j.relicario.abrir.bind(oscuro), Color("c090ff"), false, "n_tumba", "Ver"),
 		_marchar()]
 	j.mostrar_cartas("Mercader oscuro", "No acepta ceniza. Tienes %d de %d de vida" % [ceili(P.hp), S.hp], ops, true, {"tipo": "evento"})

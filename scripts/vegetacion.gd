@@ -176,15 +176,28 @@ static func setas(semilla: int) -> ArrayMesh:
 			_tri(luz, p + Vector3(0, h + 0.09, 0), p + Vector3(sin(a) * 0.11, h, cos(a) * 0.11), p + Vector3(sin(b) * 0.11, h, cos(b) * 0.11), Color(0.15, 0.75, 0.8), 0.0, 0.0, 0.0)
 	return _cerrar(luz, material(true), _cerrar(st, material()))
 
-static func sembrar(padre: Node3D, malla: Mesh, sitios: Array):
-	if sitios.is_empty():
-		return
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = malla
-	mm.instance_count = sitios.size()
-	for i in sitios.size():
-		mm.set_instance_transform(i, sitios[i])
-	var mi := MultiMeshInstance3D.new()
-	mi.multimesh = mm
-	padre.add_child(mi)
+# por parcelas: lo que no está a la vista no se dibuja; lo menudo además se apaga a lo lejos
+static func sembrar(padre: Node3D, malla: Mesh, sitios: Array, lejos := 0.0):
+	var parcelas := {}
+	for t in sitios:
+		parcelas.get_or_add(Vector2i(floori(t.origin.x / 18.0), floori(t.origin.z / 18.0)), []).append(t)
+	for c in parcelas:
+		var lista: Array = parcelas[c]
+		var centro := Vector3((c.x + 0.5) * 18.0, 0, (c.y + 0.5) * 18.0)
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = malla
+		mm.instance_count = lista.size()
+		for i in lista.size():
+			var t: Transform3D = lista[i]
+			t.origin -= centro
+			mm.set_instance_transform(i, t)
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.position = centro
+		if lejos > 0.0:
+			mi.visibility_range_end = lejos
+			mi.visibility_range_end_margin = 12.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		padre.add_child(mi)

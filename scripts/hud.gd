@@ -327,9 +327,9 @@ func _cine(j):
 func _titulo(j):
 	_velo_lateral([[0.0, 0.86], [W * 0.34, 0.5], [W * 0.62, 0.0]])
 	var ver := str(ProjectSettings.get_setting("application/config/version", ""))
-	txt("Versión %s" % ver if ver != "" else "Versión de desarrollo", W - 24, H - 20, 18, Color("c8b47f"), negrita, 2)
+	txt("Versión %s" % ver if ver != "" else "Versión de desarrollo", W - 24, 38, 18, Color("c8b47f"), negrita, 2)
 	txt("Viledepths", 62, 134, 116, WAX, titulo)
-	draw_line(Vector2(66, 254), Vector2(66, 286 + 44 * 8 - 28), Color(0.85, 0.71, 0.37, 0.22), 1.0)
+	draw_line(Vector2(66, 254), Vector2(66, 286 + 44 * 5), Color(0.85, 0.71, 0.37, 0.22), 1.0)
 	var ops := []
 	if j.meta.hay_partida():
 		ops.append(["Continuar", func(): j.meta.continuar()])
@@ -343,10 +343,7 @@ func _titulo(j):
 		j.coop.salir()
 		j.opciones.probando = true
 		pantalla = "elegir"])
-	ops.append(["Reliquias", func(): j.menu_reliquias()])
-	ops.append(["Logros", func(): j.menu_logros()])
 	ops.append(["Opciones", func(): j.opciones.menu()])
-	ops.append(["Ayuda", func(): abrir("ayuda")])
 	ops.append(["Salir del juego", func():
 		j.coop.salir()
 		j.get_tree().quit()])
@@ -354,12 +351,17 @@ func _titulo(j):
 	for o in ops:
 		opcion(105, y, o[0], o[1])
 		y += 44
+	# reliquias y logros, en su propio apartado
+	draw_line(Vector2(66, 564), Vector2(420, 564), Color(0.85, 0.71, 0.37, 0.22), 1.0)
+	boton(Rect2(66, 580, 170, 44), "Reliquias", j.menu_reliquias, 0, 20)
+	boton(Rect2(250, 580, 170, 44), "Logros", j.menu_logros, 0, 20)
 	txt("Nueve plantas hasta el Rey. Después, ninguna es la última.", 64, H - 36, 15, DIM)
 	var t1 = "Un juego de Rubén Samper"
-	var t2 = "© 2026 · github.com/RubenSamper/Viledepths"
+	var t2 = "© 2026 · github.com/RubenSamper/Viledepths-V2"
 	var w = maxf(ancho_de(t1, 13), ancho_de(t2, 11)) + 24
 	var r = Rect2(W - w - 18, H - 58, w, 44)
-	caja(r, Color(0.04, 0.027, 0.02, 0.6))
+	var sobre := zona(r, func(): OS.shell_open("https://github.com/RubenSamper/Viledepths-V2"))
+	caja(r, Color(0.12, 0.085, 0.05, 0.85) if sobre else Color(0.04, 0.027, 0.02, 0.6))
 	txt(t1, r.position.x + 12, r.position.y + 19, 13, Color("d9cdb0"))
 	txt(t2, r.position.x + 12, r.position.y + 35, 11, Color("8a7a5a"))
 
@@ -656,12 +658,12 @@ func _ayuda(j):
 # ---------- pausa y final
 func _pausa(j):
 	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.016, 0.012, 0.82))
-	var x = maxf(80.0, W / 2 - 540)
-	txt("Pausa", x - 26, 232, 58, WAX, titulo)
+	var cx = W / 2
+	txt("Pausa", cx, H / 2 - 170, 58, WAX, titulo, 1)
 	var ops = [["Seguir", func():
 		j.modo = "play"
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED],
-		["Opciones", func(): j.opciones.menu()], ["Ayuda", func(): abrir("ayuda")]]
+		["Opciones", func(): j.opciones.menu()]]
 	if j.opciones.activa:
 		ops.append(["Probar armas", func():
 			j.modo = "play"
@@ -671,13 +673,13 @@ func _pausa(j):
 		j.coop.salir()
 		pantalla = "titulo"
 		j.modo = "menu"])
-	var y = 290.0
+	txt("Planta %d · %s" % [j.planta, j.F.nombre], cx, H / 2 - 132, 17, DIM, null, 1)
+	var y = H / 2 - 100
 	for o in ops:
-		opcion(x + 10, y, o[0], o[1])
-		y += 46
-	txt("Planta %d · %s" % [j.planta, j.F.nombre], x - 26, 262, 16, DIM)
-	txt("Ceniza %d · Cirios %d" % [j.P.ash, j.vidas], x - 26, y + 16, 15, DIM)
-	txt("Esc para seguir", x - 26, y + 40, 13, Color("8a7a5a"))
+		boton(Rect2(cx - 150, y, 300, 46), o[0], o[1], 0, 21)
+		y += 58
+	txt("Ceniza %d · Cirios %d" % [j.P.ash, j.vidas], cx, y + 22, 15, DIM, null, 1)
+	txt("Esc para seguir", cx, y + 46, 13, Color("8a7a5a"), null, 1)
 
 func _fin(j):
 	draw_rect(Rect2(0, 0, W, H), Color(0.02, 0.012, 0.01, 0.86))
@@ -1259,6 +1261,18 @@ func _minimapa(j):
 			draw_circle(q[1], 10, Color("140e0a"))
 			draw_arc(q[1], 10, 0, TAU, 20, Color(Color(q[0][1]), 0.7), 1.0, true)
 			ico(q[0][0], q[1], 14, Color(q[0][1]))
+	# enemigos en rojo; en la horda los lejanos se quedan marcados en el borde
+	var horda: bool = j.horda.h != null
+	for e in j.enemigos.values():
+		if e.hp <= 0:
+			continue
+		var rel: Vector2 = (Vector2(e.x, e.z) / Gen.T - yo) * z
+		if rel.length() > mr - 6:
+			if not horda:
+				continue
+			rel = rel.limit_length(mr - 6)
+		draw_circle(m + rel, 4.2 if e.elite or e.T.has("boss") else 3.0, Color("140604"))
+		draw_circle(m + rel, 3.2 if e.elite or e.T.has("boss") else 2.2, Color("ff2a1a"))
 	var d = Vector2(-sin(P.yaw), -cos(P.yaw))
 	var l = Vector2(-d.y, d.x)
 	draw_colored_polygon(PackedVector2Array([m + d * 9, m - d * 6 + l * 5.5, m - d * 2.5, m - d * 6 - l * 5.5]), Color("f0ffe8"))

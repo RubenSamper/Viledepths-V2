@@ -15,7 +15,7 @@ const NOMBRES := ["Llanura de las Ánimas en Pena", "Vega del Río de Sangre", "
 var j
 var h = null        # {w, s, t, left, sp, boss}
 const VENDEDORES := {"Blacksmith": "herrero", "Inn": "posadera", "House_2": "buhonero"}
-const RADIO_ALDEA := 25.0   # de la plaza a cada casa: mucho sitio para moverse
+const RADIO_ALDEA := 20.0   # de la plaza a cada casa: mucho sitio para moverse
 var _pisadas := {}  # por dónde pasan los caminos (no crece nada encima)
 var almas := []
 var volar := false
@@ -47,8 +47,10 @@ func limpiar():
 func generar(seed_: int) -> Gen:
 	var R = Azar.new(Azar.hash2(seed_ ^ 0x6a09e, 77))
 	Gen.colinas = []
-	const W := 52
-	const H := 52
+	Gen.hundido = {}
+	const W := 42
+	const H := 42
+	const CEN := W / 2
 	var g = Gen.new()
 	g.W = W
 	g.H = H
@@ -70,7 +72,7 @@ func generar(seed_: int) -> Gen:
 			if e < 3.4:
 				g.grid[y * W + x] = -1
 	var vert = R.f() < 0.5
-	var mid = 52.0 * (R.r(0.19, 0.22) if R.f() < 0.5 else R.r(0.78, 0.81))
+	var mid = W * (R.r(0.19, 0.22) if R.f() < 0.5 else R.r(0.78, 0.81))
 	var ph = R.f() * 6
 	var fr = R.r(0.1, 0.15)
 	var amp = R.r(1.2, 2.2)
@@ -114,15 +116,15 @@ func generar(seed_: int) -> Gen:
 			g.lava.erase(c.y * W + c.x)
 			celdas.append(c)
 		puentes.append({"cells": celdas, "dx": 1 if vert else 0, "dy": 0 if vert else 1})
-	var centro := Vector2(26, 26)
-	var aldea := Vector2(26.5, 26.5)   # en el centro, con el altar en medio de la plaza
+	var centro := Vector2(CEN, CEN)
+	var aldea := Vector2(CEN + 0.5, CEN + 0.5)   # en el centro, con el altar en medio de la plaza
 	var montes := []
 	var t := 0
-	while t < 400 and montes.size() < 4:
+	while t < 400 and montes.size() < 3:
 		t += 1
 		var rad = R.r(2.3, 3.8)
 		var p = Vector2(R.r(6, W - 7), R.r(6, H - 7))
-		if p.distance_to(centro) < rad + 6 or p.distance_to(aldea) < rad + 13 or montes.any(func(m): return m.p.distance_to(p) < m.r + rad + 4):
+		if p.distance_to(centro) < rad + 6 or p.distance_to(aldea) < rad + 10 or montes.any(func(m): return m.p.distance_to(p) < m.r + rad + 4):
 			continue
 		var lejos = true
 		for k in rio:
@@ -140,7 +142,7 @@ func generar(seed_: int) -> Gen:
 					g.grid[y * W + x] = -1
 	var ruinas := []
 	t = 0
-	while t < 500 and ruinas.size() < 5:
+	while t < 500 and ruinas.size() < 3:
 		t += 1
 		var w = R.i(4, 6)
 		var hh = R.i(4, 6)
@@ -152,7 +154,7 @@ func generar(seed_: int) -> Gen:
 				if g.at(x, y) != 0 or rio.has(y * W + x) or puente.has(y * W + x):
 					libre = false
 		var m = Vector2(x0 + w / 2.0, y0 + hh / 2.0)
-		if not libre or m.distance_to(centro) < 7 or m.distance_to(aldea) < 15 or ruinas.any(func(q): return absf(q.x0 + q.w / 2.0 - m.x) < (q.w + w) / 2.0 + 4 and absf(q.y0 + q.h / 2.0 - m.y) < (q.h + hh) / 2.0 + 4):
+		if not libre or m.distance_to(centro) < 7 or m.distance_to(aldea) < 11 or ruinas.any(func(q): return absf(q.x0 + q.w / 2.0 - m.x) < (q.w + w) / 2.0 + 4 and absf(q.y0 + q.h / 2.0 - m.y) < (q.h + hh) / 2.0 + 4):
 			continue
 		var borde := []
 		for y in range(y0, y0 + hh):
@@ -170,12 +172,12 @@ func generar(seed_: int) -> Gen:
 			g.grid[c.y * W + c.x] = 0
 			ruina.erase(c.y * W + c.x)
 		ruinas.append({"x0": x0, "y0": y0, "w": w, "h": hh})
-	var si := 26
-	var sj := 26
+	var si := CEN
+	var sj := CEN
 	var hallado = false
 	for d in 20:
-		for y in range(26 - d, 27 + d):
-			for x in range(26 - d, 27 + d):
+		for y in range(CEN - d, CEN + 1 + d):
+			for x in range(CEN - d, CEN + 1 + d):
 				if hallado:
 					continue
 				var ok = true
@@ -228,6 +230,11 @@ func generar(seed_: int) -> Gen:
 				var q: Vector2 = p + hacia * (Aldea.radio(orden[n]) + 1.0)
 				puestos.append({"q": VENDEDORES[orden[n]], "x": q.x, "z": q.y, "a": atan2(hacia.x, hacia.y)})
 				r.cols.append({"x": q.x, "z": q.y, "r": 0.6, "t": "puesto", "q": VENDEDORES[orden[n]]})
+				# su puesto de mercado, al lado
+				var junto: Vector2 = q + Vector2(-hacia.y, hacia.x) * 2.6
+				if g.cell_at(junto.x, junto.y) == 0:
+					cosas.append({"m": "MarketStand_1" if n % 2 else "MarketStand_2", "x": junto.x, "z": junto.y, "a": atan2(hacia.x, hacia.y)})
+					r.cols.append({"x": junto.x, "z": junto.y, "r": 1.3, "t": "casa"})
 			r.cols.append({"x": p.x, "z": p.y, "r": Aldea.radio(orden[n]), "t": "casa"})
 		var fuego_ := plaza + Vector2(11.0, -3.0)
 		cosas.append({"m": "Bonfire_Lit", "x": fuego_.x, "z": fuego_.y, "a": 0.0})
@@ -249,11 +256,11 @@ func generar(seed_: int) -> Gen:
 	var RH = Azar.new(Azar.hash2(seed_ ^ 0x51ab, 313))
 	var colinas := []
 	for intento_ in 1500:
-		if colinas.size() >= 7:
+		if colinas.size() >= 4:
 			break
 		var rb: float = RH.r(8.0, 14.0)
 		var p := Vector2(RH.r(4.0, W - 5.0) * T, RH.r(4.0, H - 5.0) * T)
-		if p.distance_to(inicio) < rb + 5 or (aldea.x > 0 and p.distance_to(plaza) < rb + 33):
+		if p.distance_to(inicio) < rb + 5 or (aldea.x > 0 and p.distance_to(plaza) < rb + 25):
 			continue
 		if colinas.any(func(c): return Vector2(c.x, c.z).distance_to(p) < c.rb + rb * 0.7):
 			continue
@@ -269,7 +276,7 @@ func generar(seed_: int) -> Gen:
 		return (aldea.x > 0 and Vector2(x, z).distance_to(plaza) < RADIO_ALDEA + 8.0) or colinas.any(func(c): return Vector2(c.x - x, c.z - z).length() < c.rb + 1.0)
 	var B = D.BIOMES[g.biome]
 	t = 0
-	while t < 900 and r.cols.size() < 85:
+	while t < 900 and r.cols.size() < 55:
 		t += 1
 		var i = R.i(1, W - 2)
 		var k = R.i(1, H - 2)
@@ -304,7 +311,7 @@ func generar(seed_: int) -> Gen:
 	var tipos = ["foso", "foso", "losa", "losa", "losa", "pendulo", "fuego", "fuego"]
 	var traps := []
 	var intento := 0
-	while intento < 900 and traps.size() < 30:
+	while intento < 900 and traps.size() < 18:
 		intento += 1
 		var k = RT.pick(tipos)
 		var i = RT.i(2, W - 3)
@@ -363,13 +370,18 @@ func generar(seed_: int) -> Gen:
 	g.corr = []
 	g.props = []
 	g.start = {"x": (si + 0.5) * T, "z": (sj + 0.5) * T + 7.5, "yaw": 0.0}
+	var hondo := {}
+	for k in rio:
+		if not puente.has(k):
+			hondo[Vector2i(k % W, k / W)] = true
+	Gen.hundido = hondo
 	g.set_meta("rio", rio)
 	g.set_meta("ruina", ruina)
 	g.set_meta("puentes", puentes)
 	var arboles := []
 	var RA = Azar.new(Azar.hash2(seed_ ^ 0x7ee, 911))
 	for intento_ in 2500:
-		if arboles.size() >= 90:
+		if arboles.size() >= 60:
 			break
 		var x: float = RA.r(3.0, W - 4.0) * T
 		var z: float = RA.r(3.0, H - 4.0) * T
@@ -394,21 +406,35 @@ func generar(seed_: int) -> Gen:
 
 # decorado propio de la Horda: lava, puentes, ruinas, montañas, colinas, bosque del borde y aldea
 const LAVA := """shader_type spatial;
-render_mode unshaded;
+render_mode unshaded,cull_disabled;
 varying vec3 w;
-void vertex(){ w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-float r(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+float olas(vec2 p){return sin(p.x*1.6+TIME*1.1)*sin(p.y*1.3-TIME*.8);}
+void vertex(){w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;VERTEX.y+=olas(w.xz)*.05;}
 void fragment(){
-	vec2 p = w.xz * 0.55;
-	float a = r(p + vec2(TIME * 0.12, -TIME * 0.07));
-	float b = r(p * 2.3 - vec2(TIME * 0.17, TIME * 0.11) + a * 1.5);
-	float n = a * 0.6 + b * 0.4;
-	float grieta = smoothstep(0.34, 0.62, n);
-	vec3 costra = vec3(0.07, 0.015, 0.008);
-	vec3 fuego = mix(vec3(1.3, 0.2, 0.01), vec3(2.8, 1.4, 0.15), smoothstep(0.62, 0.82, n));
-	ALBEDO = mix(costra, fuego, grieta) * (0.92 + 0.08 * sin(TIME * 2.0 + n * 12.0));
+	vec2 p=w.xz*.55;
+	vec2 q=p+vec2(n(p+TIME*.11),n(p+7.-TIME*.09))*1.6;
+	float c=n(q*1.3+vec2(TIME*.05,0.));
+	float grieta=1.-smoothstep(0.,.13,abs(c-.5));
+	float hondo=n(q*.6-TIME*.07);
+	vec3 col=mix(vec3(.11,.012,.0),vec3(.85,.14,.005),smoothstep(.35,.75,hondo));
+	col=mix(col,vec3(.05,.014,.008),smoothstep(.55,.75,n(q*2.2+3.))*.85);
+	col+=vec3(2.6,.95,.08)*grieta*(.7+.3*sin(TIME*2.+c*20.));
+	ALBEDO=col;
+}"""
+# pared del cauce: roca negra arriba y resplandor junto a la lava
+const PARED := """shader_type spatial;
+render_mode unshaded,cull_disabled;
+varying vec3 w;
+float h(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*24634.6);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+void vertex(){w=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
+void fragment(){
+	float a=clamp(-w.y/.75,0.,1.);
+	float g=n(vec2((w.x+w.z)*2.3,w.y*7.));
+	vec3 roca=vec3(.028,.016,.012)*(.5+g);
+	ALBEDO=roca+vec3(1.5,.32,.01)*pow(a,3.)*(.6+.6*g)+vec3(.09,.035,.015)*(1.-smoothstep(0.,.08,a));
 }"""
 
 func _instancia(nivel: Node3D, malla: Mesh, mat: Material, pos: Vector3, giro := 0.0, escala := Vector3.ONE) -> MeshInstance3D:
@@ -517,12 +543,29 @@ func decorar(nivel: Node3D, F: Gen):
 	lava.shader.code = LAVA
 	var placa := PlaneMesh.new()
 	placa.size = Vector2(T, T)
+	placa.subdivide_width = 5
+	placa.subdivide_depth = 5
+	var pared := ShaderMaterial.new()
+	pared.shader = Shader.new()
+	pared.shader.code = PARED
+	var muro := QuadMesh.new()
+	muro.size = Vector2(T, 0.8)
+	# todo el río va hundido, también bajo los puentes y donde sigue fuera del campo
+	for k in rio:
+		var x: float = (k % W + 0.5) * T
+		var z: float = (k / W + 0.5) * T
+		_instancia(nivel, placa, lava, Vector3(x, -0.62, z))
+		for d in Gen.DIRS:
+			var i: int = k % W + d[0]
+			var y: int = k / W + d[1]
+			if i >= 0 and y >= 0 and i < W and y < F.H and rio.has(y * W + i):
+				continue
+			_instancia(nivel, muro, pared, Vector3(x + d[0] * T * 0.5, -0.39, z + d[1] * T * 0.5), PI / 2 if d[0] != 0 else 0.0)
 	var rocas: ArrayMesh = Roca.malla()
 	var n_lava := 0
 	for k in F.lava:
 		var x: float = (k % W + 0.5) * T
 		var z: float = (k / W + 0.5) * T
-		_instancia(nivel, placa, lava, Vector3(x, 0.035, z))
 		for d in Gen.DIRS:
 			var v: int = k + d[0] + d[1] * W
 			if F.lava.has(v) or puente.has(v) or F.grid[v] != 0:
@@ -531,21 +574,46 @@ func decorar(nivel: Node3D, F: Gen):
 				var s: float = az.randf_range(0.16, 0.34)
 				_instancia(nivel, rocas, roca_osc, Vector3(x + d[0] * T * 0.52 + absf(d[1]) * o, s * 0.2, z + d[1] * T * 0.52 + absf(d[0]) * o), az.randf() * TAU, Vector3(s * 1.4, s, s * 1.4))
 		if n_lava % 4 == 0 and n_lava < 56:
-			vida.luz(Vector3(x, 1.1, z), Color(1.0, 0.38, 0.08), 2.4, 10.0, 3.0)
-			vida.particulas(Vector3(x, 0.2, z), 14, Vector3(1.6, 0.05, 1.6), Color(1.0, 0.5, 0.12), Vector3(0, 0.55, 0), 0.11, 3.0)
+			vida.luz(Vector3(x, 0.45, z), Color(1.0, 0.38, 0.08), 2.4, 10.0, 3.0)
+			vida.particulas(Vector3(x, -0.4, z), 14, Vector3(1.6, 0.05, 1.6), Color(1.0, 0.5, 0.12), Vector3(0, 0.55, 0), 0.11, 3.0)
 		n_lava += 1
 
 	for b in F.get_meta("puentes"):
 		for c in b.cells:
 			var centro := Vector3((c.x + 0.5) * T, 0, (c.y + 0.5) * T)
 			_caja(nivel, Vector3(T * 1.04, 0.08, T * 1.04), centro + Vector3(0, 0.03, 0), madera)
+			for o in [-1.2, 1.2]:   # vigas y pilotes que bajan hasta la lava
+				_caja(nivel, Vector3(T if b.dx else 0.22, 0.22, 0.22 if b.dx else T), centro + Vector3(b.dy * o, -0.1, b.dx * o), madera)
+				_caja(nivel, Vector3(0.24, 0.75, 0.24), centro + Vector3(b.dy * o, -0.45, b.dx * o), madera)
 			for o in [-1.35, 1.35]:
 				_caja(nivel, Vector3(T if b.dx else 0.12, 0.12, 0.12 if b.dx else T), centro + Vector3(b.dy * o, 1.0, b.dx * o), madera)
 				_caja(nivel, Vector3(0.14, 1.1, 0.14), centro + Vector3(b.dy * o, 0.5, b.dx * o), madera)
 
+	# muros en ruinas: sillares con textura, desmochados y con cascotes al pie
+	var sillar: StandardMaterial3D = Nivel.material("%d_wall" % F.biome, 0.95).duplicate()
+	sillar.uv1_triplanar = true
+	sillar.uv1_world_triplanar = true
+	sillar.uv1_scale = Vector3.ONE * 0.45
+	var cascote: ArrayMesh = Roca.malla()
 	for k in ruina:
 		var alto = 1.3 + float(Azar.hash2(k, 7) % 250) / 100.0
-		_caja(nivel, Vector3(T * 0.96, alto, T * 0.96), Vector3((k % W + 0.5) * T, alto / 2, (k / W + 0.5) * T), piedra)
+		var cx: float = (k % W + 0.5) * T
+		var cz: float = (k / W + 0.5) * T
+		var hiladas := maxi(2, roundi(alto / 0.55))
+		var h: float = alto / hiladas
+		for n in hiladas:
+			var arriba: bool = n == hiladas - 1
+			for a in 2:
+				for b in 2:
+					if arriba and az.randf() < 0.45:
+						continue
+					var tam := Vector3(T * 0.49 * az.randf_range(0.9, 1.0), h * 0.95, T * 0.49 * az.randf_range(0.9, 1.0))
+					var q := Vector3(cx + (a - 0.5) * T * 0.5 + az.randf_range(-0.05, 0.05), (n + 0.5) * h, cz + (b - 0.5) * T * 0.5 + az.randf_range(-0.05, 0.05))
+					_caja(nivel, tam, q, sillar, az.randf_range(-0.05, 0.05))
+		for i in 3:
+			var s := az.randf_range(0.14, 0.34)
+			var a := az.randf() * TAU
+			_instancia(nivel, cascote, roca_osc, Vector3(cx + sin(a) * T * 0.62, s * 0.3, cz + cos(a) * T * 0.62), a, Vector3(s, s, s))
 
 	var n_monte := 0
 	for m in F.get_meta("montes"):
@@ -575,7 +643,7 @@ func decorar(nivel: Node3D, F: Gen):
 	clima.j = j
 	nivel.add_child(clima)
 	# luciérnagas y motas por todo el campo
-	for i in 22:
+	for i in 14:
 		var p := Vector3(az.randf_range(5, W - 5) * T, 1.3, az.randf_range(5, F.H - 5) * T)
 		vida.particulas(Gen.sube(p), 14, Vector3(5, 0.8, 5), Color(0.75, 1.0, 0.35), Vector3(0, 0.02, 0), 0.09, 5.0)
 
@@ -585,8 +653,8 @@ func _aldea(nivel: Node3D, F: Gen, vida: Node3D, tierra: Material, madera: Mater
 		return
 	var centro := Vector3(plaza.x, 0, plaza.y)
 	var disco := CylinderMesh.new()
-	disco.top_radius = 21.0
-	disco.bottom_radius = 21.0
+	disco.top_radius = RADIO_ALDEA - 4.0
+	disco.bottom_radius = RADIO_ALDEA - 4.0
 	disco.height = 0.02
 	disco.radial_segments = 40
 	var suelo: StandardMaterial3D = tierra.duplicate()
@@ -615,8 +683,11 @@ func _aldea(nivel: Node3D, F: Gen, vida: Node3D, tierra: Material, madera: Mater
 		cartel.font_size = 64
 		cartel.pixel_size = 0.006
 		cartel.outline_size = 14
+		cartel.no_depth_test = true      # que las casas no lo tapen
+		cartel.render_priority = 6
+		cartel.outline_render_priority = 5
 		cartel.modulate = Color(1.0, 0.84, 0.45)
-		cartel.position = q + Vector3(0, 2.6, 0)
+		cartel.position = q + Vector3(0, 2.9, 0)
 		nivel.add_child(cartel)
 		vida.luz(q + Vector3(0, 2.2, 0) + Vector3(sin(v.a), 0, cos(v.a)) * 0.9, Color(1.0, 0.7, 0.35), 1.8, 6.0, 5.0)
 	# la hoguera de la plaza
@@ -797,7 +868,7 @@ func _vegetacion(nivel: Node3D, F: Gen, vida: Node3D, az: RandomNumberGenerator)
 	var cabe := func(x: float, z: float) -> bool:
 		if F.cell_at(x, z) != 0 or F.lava_at(x, z) or puente.has(int(z / T) * W + int(x / T)):
 			return false
-		if plaza != null and Vector2(x, z).distance_to(plaza) < 21.0:
+		if plaza != null and Vector2(x, z).distance_to(plaza) < RADIO_ALDEA - 4.0:
 			return false
 		return not _pisadas.has(Vector2i(Vector2(x, z) * 2.0 / T))
 	var planta := func(n: int, s0: float, s1: float) -> Array:
@@ -812,14 +883,14 @@ func _vegetacion(nivel: Node3D, F: Gen, vida: Node3D, az: RandomNumberGenerator)
 		return r
 	var verdes := [Color(0.16, 0.3, 0.09), Color(0.24, 0.32, 0.1), Color(0.34, 0.27, 0.1)]
 	for i in 3:
-		Vegetacion.sembrar(nivel, Vegetacion.hierba(i + 3, verdes[i]), planta.call(2400, 0.7, 1.5))
+		Vegetacion.sembrar(nivel, Vegetacion.hierba(i + 3, verdes[i]), planta.call(1600, 0.7, 1.5), 70.0)
 	for i in 2:
-		Vegetacion.sembrar(nivel, Vegetacion.arbusto(i + 21), planta.call(110, 0.6, 1.5))
+		Vegetacion.sembrar(nivel, Vegetacion.arbusto(i + 21), planta.call(75, 0.6, 1.5), 90.0)
 	var colores := [Color(0.9, 0.85, 0.7), Color(0.75, 0.2, 0.55), Color(0.95, 0.65, 0.1)]
 	for i in 3:
-		Vegetacion.sembrar(nivel, Vegetacion.flores(i + 31, colores[i]), planta.call(90, 0.8, 1.3))
-	var grupo := planta.call(60, 0.8, 1.8)
-	Vegetacion.sembrar(nivel, Vegetacion.setas(41), grupo)
+		Vegetacion.sembrar(nivel, Vegetacion.flores(i + 31, colores[i]), planta.call(60, 0.8, 1.3), 80.0)
+	var grupo := planta.call(40, 0.8, 1.8)
+	Vegetacion.sembrar(nivel, Vegetacion.setas(41), grupo, 80.0)
 	for i in mini(10, grupo.size()):
 		vida.luz(grupo[i].origin + Vector3(0, 0.5, 0), Color(0.2, 0.8, 0.9), 0.7, 4.0, 1.6)
 

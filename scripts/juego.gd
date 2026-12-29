@@ -148,6 +148,9 @@ func _ready():
 	ultis = Ultis.new(self)
 	add_child(ultis)
 	relicario = Relicario.new(self)
+	var escena := get_tree().current_scene   # las autopruebas entran sin presentación
+	if escena != null and escena.scene_file_path.ends_with("principal.tscn"):
+		add_child(load("res://scripts/presentacion.gd").new(self))
 
 var ultis
 var relicario
@@ -323,7 +326,6 @@ func _cargar_planta(f: int):
 	Snd.ambiente(F.biome)
 	trampas.construir(F)
 	_a_la_entrada()
-	relicario.colocar(nivel)
 	P.abiertos = {}
 	punto = {}
 	botin.nueva_planta()
@@ -397,6 +399,15 @@ func _ambiente():
 		e.fog_depth_end = 30.0 if espesa else 52.0
 		e.fog_depth_curve = 0.9
 		e.fog_density = 1.0
+		cam.far = 90
+		if F.rooms[0].kind == "horda":
+			# campo abierto: nada aparece al acercarse, solo una bruma suave a lo lejos
+			e.fog_depth_begin = 18.0 if espesa else 30.0
+			e.fog_depth_end = 80.0 if espesa else 170.0
+			e.fog_depth_curve = 1.0
+			cam.far = 300
+	else:
+		cam.far = 90
 	we.environment = e
 
 # ondas y gotas alrededor de los pies al andar por el agua

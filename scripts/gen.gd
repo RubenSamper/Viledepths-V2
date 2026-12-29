@@ -9,6 +9,10 @@ const DIAG = [[-1, -1], [1, -1], [1, 1], [-1, 1]]
 # colinas del modo Horda: la lógica sigue siendo plana («altura sobre el suelo») y solo
 # cambia dónde se dibuja cada cosa y por dónde vuelan los disparos
 static var colinas := []
+# cauce de la lava (modo Horda): celdas hundidas, solo afecta a lo que se ve
+static var hundido := {}
+static var hundido_w := 0
+const HONDO := 0.55
 
 static func alto(x: float, z: float) -> float:
 	var h := 0.0
@@ -17,7 +21,26 @@ static func alto(x: float, z: float) -> float:
 		if d < c.rb:
 			var t := clampf((c.rb - d) / (c.rb - c.rt), 0.0, 1.0)
 			h = maxf(h, c.h * t * t * (3.0 - 2.0 * t))
-	return h
+	return h - _hondo(x, z) if not hundido.is_empty() else h
+
+# cuánto baja el suelo en ese punto: rampa corta desde la orilla hasta el fondo
+static func _hondo(x: float, z: float) -> float:
+	var i := floori(x / T)
+	var k := floori(z / T)
+	if not hundido.has(Vector2i(i, k)):
+		return 0.0
+	var fx := x - i * T
+	var fz := z - k * T
+	var d := 0.5
+	if not hundido.has(Vector2i(i - 1, k)):
+		d = minf(d, fx)
+	if not hundido.has(Vector2i(i + 1, k)):
+		d = minf(d, T - fx)
+	if not hundido.has(Vector2i(i, k - 1)):
+		d = minf(d, fz)
+	if not hundido.has(Vector2i(i, k + 1)):
+		d = minf(d, T - fz)
+	return HONDO * clampf(d / 0.5, 0.0, 1.0)
 
 static func sube(p: Vector3) -> Vector3:
 	return Vector3(p.x, p.y + alto(p.x, p.z), p.z)
@@ -60,6 +83,7 @@ static func biome_of(f: int) -> int:
 
 static func generar(seed_: int, f: int) -> Gen:
 	colinas = []
+	hundido = {}
 	var g = Gen.new()
 	g._gen(seed_, f)
 	return g

@@ -216,6 +216,8 @@ func pulsar() -> bool:
 func _recarga():
 	var P = j.P
 	P.ab = j.S.abCd * (1 - 0.12 * nivel())
+	if j.opciones.activa:   # en pruebas, para probarlas seguidas
+		P.ab = minf(P.ab, 3.0)
 	P.an += 1
 	if j.botin.unica("eco"):
 		P.st = j.S.st

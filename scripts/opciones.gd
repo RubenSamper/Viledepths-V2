@@ -127,14 +127,24 @@ func terminar_practica():
 
 var clase_armeria := 0   # pestaña que se está viendo
 var mano := 0            # en qué hueco se pone el arma elegida
+var ver_ultis := false   # armas o ultis
+const Ultis = preload("res://scripts/ultis.gd")
 
 func armeria(clase := -1):
 	clase_armeria = j.P.cls if clase < 0 else clase
 	mano = j.P.cur if clase < 0 else mano
 	var ops = []
-	for k in armas_de(clase_armeria):
-		var w = D.WP[k]
-		ops.append(_carta(w.n, w.get("e", ""), probar.bind(k)))
+	if ver_ultis:
+		for i in 3:
+			var q: Array = Ultis.LISTA[clase_armeria][i]
+			ops.append(_carta(q[0], q[1], probar_ulti.bind(i, 0)))
+		if clase_armeria == 2:
+			for i in range(1, Ultis.ELEM.size()):
+				ops.append(_carta(Ultis.ELEM[i][0], "La Ventisca con este elemento", probar_ulti.bind(0, i)))
+	else:
+		for k in armas_de(clase_armeria):
+			var w = D.WP[k]
+			ops.append(_carta(w.n, w.get("e", ""), probar.bind(k)))
 	_abrir("Armería de pruebas", "No puedes morir y no se guarda nada. Tab vuelve a abrirla.", ops, "armeria")
 
 static func armas_de(clase: int) -> Array:
@@ -153,6 +163,23 @@ func probar(k: String):
 	j.P.cur = mano
 	j.P.w[mano] = {"b": k, "r": 2, "lvl": 1, "a": []}
 	j._montar_arma()
+
+func pestana(ultis: bool):
+	ver_ultis = ultis
+	armeria(clase_armeria)
+
+func probar_ulti(i: int, elem: int):
+	var c := clase_armeria
+	j.cerrar_cartas()
+	if c != j.P.cls:
+		j.nueva_partida(c)
+	j.ultis.limpiar()
+	j.P.uown = [true, true, true]
+	j.P.elems = [true, true, true, true]
+	j.P.ulti = i
+	j.P.elem = elem
+	j.P.ab = 0.0
+	j.msg("Pulsa %s para lanzarla" % j.hud.nombre_tecla("ab"))
 
 # ---------- cada fotograma
 func tick(dt: float):

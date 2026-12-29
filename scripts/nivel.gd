@@ -1122,12 +1122,18 @@ func _cielo():
 	m.render_priority = -10
 	cielo = _nodo(e, m, null, false)
 	cielo.extra_cull_margin = 200
+	cielo.scale = Vector3.ONE * _lejania()
+
+# el campo de la horda es abierto: el fondo se aleja para que no tape nada del mapa
+func _lejania() -> float:
+	return 3.0 if F.out and F.rooms[0].kind == "horda" else 1.0
 
 func _paisaje():
 	if not B.has("mt"):
 		return
 	var R = Azar.new((F.W * 131 + F.H) % 9973 + _planta() * 31)
 	tierra = Node3D.new()
+	tierra.scale = Vector3.ONE * _lejania()
 	add_child(tierra)
 	var cerca = D.col(B.mt[1])
 	var lejos = D.col(B.mt[0])
@@ -1136,9 +1142,9 @@ func _paisaje():
 	var cordillera = func(nombre: String, color: Color, al: float, lista: Array):
 		var m = shader("""shader_type spatial;
 render_mode unshaded,cull_disabled,fog_disabled;
-uniform vec3 hz : source_color;uniform vec3 t : source_color;uniform float al;
+uniform vec3 hz : source_color;uniform float esc=1.;uniform vec3 t : source_color;uniform float al;
 varying float h;varying vec3 nm;
-void vertex(){vec4 w=MODEL_MATRIX*vec4(VERTEX,1.);h=(w.y-CAMERA_POSITION_WORLD.y)/24.;nm=normalize(mat3(MODEL_MATRIX)*NORMAL);}
+void vertex(){vec4 w=MODEL_MATRIX*vec4(VERTEX,1.);h=(w.y-CAMERA_POSITION_WORLD.y)/(24.*esc);nm=normalize(mat3(MODEL_MATRIX)*NORMAL);}
 void fragment(){
 	vec3 n=normalize(nm);float l=max(0.,dot(n,normalize(vec3(.62,.45,-.64))));
 	vec3 k=t*(.55+.6*n.y+.45*l);
@@ -1147,6 +1153,7 @@ void fragment(){
 		m.set_shader_parameter("hz", hz)
 		m.set_shader_parameter("t", color)
 		m.set_shader_parameter("al", al)
+		m.set_shader_parameter("esc", _lejania())
 		var g = Geo.new()
 		g.mx(nombre)
 		var malla = g.malla()

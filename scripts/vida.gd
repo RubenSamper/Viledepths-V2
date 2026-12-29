@@ -14,6 +14,9 @@ func luz(pos: Vector3, c: Color, fuerza: float, alcance: float, rapidez := 7.0):
 	l.light_energy = fuerza
 	l.omni_range = alcance
 	l.position = pos
+	l.distance_fade_enabled = true   # de lejos se apagan suavemente, sin saltos
+	l.distance_fade_begin = 55.0
+	l.distance_fade_length = 25.0
 	add_child(l)
 	luces.append([l, fuerza, randf() * TAU, rapidez])
 
@@ -23,6 +26,7 @@ func particulas(pos: Vector3, n: int, caja: Vector3, c: Color, sube: Vector3, ta
 	p.lifetime = vida
 	p.preprocess = vida
 	p.position = pos
+	p.visibility_range_end = 95.0
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	p.emission_box_extents = caja
 	p.direction = Vector3.UP
